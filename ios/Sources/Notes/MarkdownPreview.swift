@@ -39,7 +39,7 @@ struct MarkdownPreview: View {
                 }.frame(maxWidth: .infinity, minHeight: 33, alignment: .leading).contentShape(Rectangle())
             }
         case "heading":
-            Text(verbatim: block.text).font(block.level == 1 ? .title : block.level == 2 ? .title2 : .headline)
+            Text(verbatim: block.text).appFont(block.level == 1 ? .title : block.level == 2 ? .title2 : .headline)
                 .bold().padding(.top, 4).accessibilityAddTraits(.isHeader)
         case "quote":
             Text(verbatim: block.text).foregroundStyle(.secondary).padding(.leading, 12)
@@ -48,9 +48,9 @@ struct MarkdownPreview: View {
         case "list": Text(verbatim: "•  " + block.text)
         case "code":
             VStack(alignment: .leading, spacing: 8) {
-                if !block.language.isEmpty { Text(verbatim: block.language).font(.caption).foregroundStyle(.secondary) }
+                if !block.language.isEmpty { Text(verbatim: block.language).appFont(.caption).foregroundStyle(.secondary) }
                 ScrollView(.horizontal) {
-                    Text(verbatim: block.text).font(.callout.monospaced()).textSelection(.enabled)
+                    Text(verbatim: block.text).appFont(.callout, monospaced: true).textSelection(.enabled)
                 }
             }.padding(12).background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
         default:

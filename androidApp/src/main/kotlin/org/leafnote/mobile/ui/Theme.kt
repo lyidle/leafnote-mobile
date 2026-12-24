@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.viewmodel.compose.viewModel
 
 private val Day =
     lightColorScheme(
@@ -78,8 +79,11 @@ fun NativeTheme(mode: Int, content: @Composable () -> Unit) {
         }
     }
     val theme = transitionPalette(dark)
-    CompositionLocalProvider(LocalDark provides dark) {
-        MaterialTheme(colorScheme = theme) {
+    val fonts = viewModel<FontSettings>()
+    val family = fonts.font(FontTarget.App)
+    val typography = remember(family) { Typography().withFont(family) }
+    CompositionLocalProvider(LocalDark provides dark, LocalFonts provides fonts) {
+        MaterialTheme(colorScheme = theme, typography = typography) {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 Box(
                     Modifier.fillMaxSize()

@@ -42,7 +42,7 @@ function ios() {
         '-destination', 'generic/platform=iOS Simulator', 'CODE_SIGNING_ALLOWED=NO', 'build'], options)
 }
 
-const qaSteps = ['创建独立 AVD、adb 密钥和端口', '安装并检查启动、旋转、夜间模式，保存截图与性能记录', '结束本次模拟器并回收临时磁盘']
+const qaSteps = ['创建独立 AVD、adb 密钥和端口', '安装并检查启动、旋转、夜间模式和字体切换，冷启动核对选择，保存截图与性能记录', '结束本次模拟器并回收临时磁盘']
 export const items = [
     command('android-dev', [debug, 'adb -s <设备> install -r …', '启动 org.leafnote.mobile.dev'], () => {
         const env = config()
@@ -54,6 +54,7 @@ export const items = [
     command('check', ['检查源码地图与插件目录', ...checks], () => {
         run(node, ['sourcemap/map.mjs', 'check'])
         run(node, ['scripts/check/plugins.mjs'])
+        run(node, ['scripts/fonts.mjs'])
         gradle(config(), ...checks)
     }),
     command('android-qa', [debug, ...qaSteps], () => {

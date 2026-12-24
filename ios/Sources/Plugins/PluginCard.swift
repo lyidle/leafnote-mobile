@@ -16,9 +16,9 @@ struct PluginCard: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(item.name).font(.headline)
+                    Text(item.name).appFont(.headline)
                     Text("\(item.author) · v\(item.version) · \(item.local ? "本地" : "官方目录")")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .appFont(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
                 if installed {
@@ -27,14 +27,14 @@ struct PluginCard: View {
                         .labelsHidden()
                 }
             }
-            Text(item.summary).font(.subheadline)
+            Text(item.summary).appFont(.subheadline)
             DisclosureGroup("预览", isExpanded: $preview.animation(reduce ? nil : .easeInOut(duration: 0.18))) {
-                Text(verbatim: Notebook.render(item)).font(.callout.monospaced())
+                Text(verbatim: Notebook.render(item)).appFont(.callout, monospaced: true)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 6)
             }
             if status.conflict {
                 Text("来源或作者不同，请先到「已安装」移除旧版。")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .appFont(.footnote).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Button("查看旧版", action: showInstalled).buttonStyle(.bordered).controlSize(.small)
             } else {

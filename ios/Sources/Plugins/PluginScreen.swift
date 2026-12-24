@@ -14,10 +14,7 @@ struct PluginScreen: View {
         let items = store.list(installed, query)
         List {
             Section {
-                Picker("插件列表", selection: $installed) {
-                    Text("发现").tag(false)
-                    Text("已安装").tag(true)
-                }.pickerStyle(.segmented)
+                Segments("插件列表", [(false, "发现"), (true, "已安装")], selection: $installed)
             } footer: {
                 Text(installed ? "订阅后需手动启用。移除插件会保留已应用的内容。" : "\(store.source) · 只在手动刷新时联网")
             }
@@ -35,7 +32,7 @@ struct PluginScreen: View {
             }
         }
         .disabled(store.busy)
-        .navigationTitle("插件中心")
+        .appNavigationTitle("插件中心")
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $query, prompt: "搜索名称、作者或描述")
         .animation(reduce ? nil : .easeInOut(duration: 0.18), value: installed)

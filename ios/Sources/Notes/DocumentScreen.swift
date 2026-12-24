@@ -13,26 +13,24 @@ struct DocumentScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Picker("笔记模式", selection: $preview) {
-                Text("编辑").tag(false)
-                Text("预览").tag(true)
-            }.pickerStyle(.segmented).padding(.horizontal).padding(.vertical, 8)
+            Segments("笔记模式", [(false, "编辑"), (true, "预览")], selection: $preview)
+                .padding(.horizontal).padding(.vertical, 8)
             Group {
                 if preview {
                     MarkdownPreview(text: $draft.text)
                 } else {
                     TextEditor(text: $draft.text)
-                        .font(.body.monospaced())
+                        .appFont(.body)
                         .autocorrectionDisabled().textInputAutocapitalization(.never)
                         .padding(.horizontal, 14).accessibilityLabel("Markdown 正文")
                 }
             }
             .animation(reduce ? nil : .easeInOut(duration: 0.16), value: preview)
             Divider()
-            Text(draft.status).font(.caption).foregroundStyle(.secondary)
+            Text(draft.status).appFont(.caption).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .trailing).padding(.horizontal).padding(.vertical, 6)
         }
-        .navigationTitle(NoteFiles.shared.title(body: String(draft.text.prefix(128))))
+        .appNavigationTitle(NoteFiles.shared.title(body: String(draft.text.prefix(128))))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {

@@ -14,12 +14,15 @@ import androidx.compose.ui.text.font.*
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.*
 import org.leafnote.mobile.core.*
+import org.leafnote.mobile.ui.FontTarget
+import org.leafnote.mobile.ui.LocalFonts
 import org.leafnote.mobile.ui.Secondary
 
 @Composable
 fun Preview(state: TextFieldState) {
     val body = state.text.toString()
     val scroll = rememberLazyListState()
+    val codeFont = LocalFonts.current.font(FontTarget.App) ?: FontFamily.Monospace
     val blocks by
         produceState<Pair<String, List<Block>>?>(null, body) {
             value = withContext(Dispatchers.Default) { body to Markdown.blocks(body) }
@@ -38,8 +41,8 @@ fun Preview(state: TextFieldState) {
         items(items, key = { it.offset }) { block ->
             val colors = MaterialTheme.colorScheme
             val rich =
-                remember(block.type, block.text) {
-                    if (block.type == "code") AnnotatedString(block.text) else inline(block.text)
+                remember(block.type, block.text, codeFont) {
+                    if (block.type == "code") AnnotatedString(block.text) else inline(block.text, codeFont)
                 }
             when (block.type) {
                 "heading" ->
@@ -82,7 +85,7 @@ fun Preview(state: TextFieldState) {
                             .padding(14.dp)
                     ) {
                         if (block.language.isNotEmpty()) Secondary(block.language)
-                        Text(block.text, fontFamily = FontFamily.Monospace, fontSize = 14.sp)
+                        Text(block.text, fontFamily = codeFont, fontSize = 14.sp)
                     }
                 "list" ->
                     Row {
@@ -98,14 +101,14 @@ fun Preview(state: TextFieldState) {
 
 private val inlineMarks = Regex("\\*\\*([^*\\n]+)\\*\\*|`([^`\\n]+)`")
 
-private fun inline(raw: String) = buildAnnotatedString {
+private fun inline(raw: String, codeFont: FontFamily) = buildAnnotatedString {
     var at = 0
     for (mark in inlineMarks.findAll(raw)) {
         append(raw.substring(at, mark.range.first))
         val bold = mark.groupValues[1].isNotEmpty()
         withStyle(
             if (bold) SpanStyle(fontWeight = FontWeight.Bold)
-            else SpanStyle(fontFamily = FontFamily.Monospace)
+            else SpanStyle(fontFamily = codeFont)
         ) {
             append(mark.groupValues[if (bold) 1 else 2])
         }

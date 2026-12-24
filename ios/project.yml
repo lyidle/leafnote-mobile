@@ -31,6 +31,14 @@ targets:
         buildPhase: resources
       - path: ../plugins/catalog.tsv
         buildPhase: resources
+      - path: ../fonts/LXGWWenKai-Regular.br
+        buildPhase: resources
+      - path: ../fonts/OFL-LXGW.txt
+        buildPhase: resources
+      - path: ../fonts/MochiMono-Regular.br
+        buildPhase: resources
+      - path: ../fonts/OFL.txt
+        buildPhase: resources
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: org.leafnote.mobile
     info:

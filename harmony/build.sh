@@ -2,6 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 : "${DEVECO_SDK_HOME:?Set the HarmonyOS SDK directory}"
+node ../scripts/fonts.mjs --harmony
+node prepare-brotli.mjs
 out=entry/libs/arm64-v8a
 mkdir -p "$out" entry/src/main/resources/rawfile
 if [[ "${CORE_READY:-0}" != 1 ]]; then

@@ -17,6 +17,7 @@ fun LicensePage(back: () -> Unit) {
     BackHandler(onBack = back)
     val assets = LocalContext.current.assets
     var selected by rememberSaveable { mutableIntStateOf(0) }
+    var font by rememberSaveable { mutableIntStateOf(0) }
     Column {
         TitleBar("源代码与许可", back)
         Column(
@@ -30,11 +31,18 @@ fun LicensePage(back: () -> Unit) {
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
-            Segments(listOf("GNU GPL v3", "第三方声明"), selected) { selected = it }
-            key(selected) {
+            Segments(listOf("GNU GPL v3", "第三方声明", "字体许可"), selected) { selected = it }
+            if (selected == 2) {
+                Segments(BundledFont.entries.map { it.title }, font) { font = it }
+            }
+            val file = when (selected) {
+                0 -> "LICENSE"
+                1 -> "THIRD-PARTY.txt"
+                else -> if (font == 0) "OFL-LXGW.txt" else "OFL.txt"
+            }
+            key(file) {
                 val paragraphs =
-                    remember(assets, selected) {
-                        val file = if (selected == 0) "LICENSE" else "THIRD-PARTY.txt"
+                    remember(assets, file) {
                         assets
                             .open(file)
                             .bufferedReader()
@@ -46,6 +54,16 @@ fun LicensePage(back: () -> Unit) {
                     contentPadding = PaddingValues(bottom = 18.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
+                    if (selected == 2) {
+                        item {
+                            SelectionContainer {
+                                Text(
+                                    if (font == 0) "霞鹜文楷 Regular · SIL OFL 1.1\nhttps://github.com/lxgw/LxgwWenKai"
+                                    else "Mochi Mono Regular · SIL OFL 1.1\nhttps://github.com/Euphrosina/mochi-mono"
+                                )
+                            }
+                        }
+                    }
                     items(paragraphs) { paragraph ->
                         SelectionContainer {
                             Text(paragraph, style = MaterialTheme.typography.bodyMedium)

@@ -41,6 +41,14 @@ node scripts/dev/test.mjs
 
 隔离验收需 Android Emulator、platform-tools、可用虚拟化加速和匹配的 AOSP `default` 镜像。x86_64 主机默认使用 `system-images;android-36;default;x86_64`，可在安装对应镜像后将 `QA_API` 设为 `"26"` 检查 Android 8.0。脚本新建专用 adb 端口、密钥和 AVD，通过名称确认归属。启动后检查前台窗口、横屏主操作和崩溃日志，在 `target/qa/check-…/` 保留截图与内存、帧统计，再回收临时设备。API 29 起附加系统夜间模式截图。
 
+## 完整字体与验收
+
+三端复用 [fonts](../fonts/) 中的两份完整字库和 OFL 许可。33.13 MiB 原文件无损压缩为约 12.20 MiB。`node scripts/fonts.mjs` 会逐份解压并校验原文件的 SHA-256。重新生成时传入 `--pack <目录>`，目录中应包含固定版本的 `LXGWWenKai-Regular.ttf` 和 `MochiMono-Regular.otf`。
+
+Android 在后台解码，只加载当前需要的字库。API 29 及以上直接交给内存字体接口，API 26–28 用打开后立即取消目录项的临时文件描述符。iOS 通过 Compression 和 Core Text 在进程内注册。设备上无需额外安装字体。
+
+本轮用 `android-signed-qa` 在独立的 Android 8.0 和 16 x86_64 模拟器上验证了正式 APK 的横竖屏、选中状态、字体切换和冷启动恢复。Android 16 上以前台列表静置约 15 秒采样，PSS 为 49,300 KiB，未新增绘制帧。该样本仅反映当前模拟器和演示数据，导入、编辑和滚动时的资源开销会不同。
+
 ## Android 发布签名
 
 维护者使用 PowerShell 7.4 和 Android Build Tools 35.0.0。源码仓只记录[正式证书的 SHA-256 指纹](../scripts/signing/android.sha256)。首次构建自己的分支时使用独立应用标识、证书和对应指纹。未持有发布密钥的开发者可直接运行开发版和未签名构建。
@@ -94,6 +102,8 @@ swiftc ios/Sources/Storage/*.swift ios/Tests/StorageCheck.swift -o "$TMPDIR/leaf
 ```
 
 ## 鸿蒙手机
+
+首次构建还需 `curl` 与 `tar`。[准备脚本](../harmony/prepare-brotli.mjs)下载固定版本的 [Brotli 1.2.0](https://github.com/google/brotli/releases/tag/v1.2.0)，核对 SHA-256 后只编译解码器。离线构建可将 `BROTLI_ARCHIVE` 指向同一份 `v1.2.0` 源码压缩包的绝对路径。HAP 里只存压缩字库。选择字体时，工作线程从资源流还原整份文件，再注册到当前进程并检查实际字形来源。
 
 目标为 HarmonyOS 5.1.0 API 18、arm64-v8a。准备 Bash、JDK 17、HarmonyOS SDK、Node.js、OHPM 和 Hvigor，将 `DEVECO_SDK_HOME` 指向 SDK 目录，确认 `ohpm` 与 `hvigorw` 可在命令行使用。独立的 [Kotlin 构建](../harmony/core/settings.gradle.kts)使用支持 `ohosArm64` 的 2.2.21-1.3.0 工具链。
 

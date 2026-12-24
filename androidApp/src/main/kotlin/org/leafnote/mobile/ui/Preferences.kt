@@ -45,6 +45,8 @@ fun Preferences(
             Panel {
                 Text("外观", fontWeight = FontWeight.SemiBold)
                 Segments(listOf("跟随系统", "浅色", "深色"), mode.intValue) { mode.intValue = it }
+                HorizontalDivider()
+                FontChoice(FontTarget.App)
             }
             Surface(onClick = plugins, shape = RoundedCornerShape(18.dp)) {
                 Row(

@@ -22,15 +22,21 @@
     "ios/project.yml",
     "harmony/AppScope/app.json5",
     "harmony/entry/src/main/module.json5",
+    "harmony/entry/src/main/cpp/CMakeLists.txt",
     "harmony/core/build.gradle.kts",
     "harmony/build.sh",
+    "harmony/prepare-brotli.mjs",
     "plugins/catalog.tsv",
     "locales/dev.zh-CN.json",
     "scripts/signing/android.sha256",
     "sourcemap/map.mjs",
     "gradle/wrapper/gradle-wrapper.properties",
     "build.gradle.kts",
-    "settings.gradle.kts"
+    "settings.gradle.kts",
+    "fonts/LXGWWenKai-Regular.br",
+    "fonts/MochiMono-Regular.br",
+    "fonts/OFL-LXGW.txt",
+    "fonts/OFL.txt"
   ],
   "groups": [
     {
@@ -98,8 +104,16 @@
         "settings.gradle.kts",
         "gradle/",
         "harmony/build.sh",
+        "harmony/prepare-brotli.mjs",
         "shared/build.gradle.kts",
         "sourcemap/map.mjs"
+      ]
+    },
+    {
+      "name": "离线字体",
+      "summary": "霞鹜文楷与 Mochi Mono 完整字库、原始许可及校验",
+      "prefixes": [
+        "fonts/"
       ]
     }
   ]

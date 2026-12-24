@@ -29,7 +29,7 @@ struct Shelf: View {
                 }
             }
             .animation(reduce ? nil : .easeInOut(duration: 0.18), value: cards)
-            .navigationTitle(library.trash ? "回收站" : "我的笔记")
+            .appNavigationTitle(library.trash ? "回收站" : "我的笔记")
             .searchable(text: $library.query, prompt: "搜索笔记")
             .navigationDestination(for: Notebook.Screen.self) { screen in
                 switch screen {
@@ -74,7 +74,7 @@ struct Shelf: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     if row.pinned { Image(systemName: "pin.fill").foregroundStyle(Color.accentInk) }
-                    Text(verbatim: row.title).font(.headline).lineLimit(1)
+                    Text(verbatim: row.title).appFont(.headline).lineLimit(1)
                 }
                 if !row.excerpt.isEmpty {
                     Text(verbatim: row.excerpt).foregroundStyle(.secondary).lineLimit(cards ? 3 : 2)
@@ -82,7 +82,7 @@ struct Shelf: View {
                 HStack {
                     Text(row.modified, style: .date)
                     if library.trash { Text("点按恢复") }
-                }.font(.caption).foregroundStyle(.secondary)
+                }.appFont(.caption).foregroundStyle(.secondary)
             }.frame(maxWidth: .infinity, minHeight: cards ? 122 : 58, alignment: .topLeading)
                 .padding(.vertical, 5).contentShape(Rectangle())
         }.buttonStyle(.plain).contextMenu { actions(row) }

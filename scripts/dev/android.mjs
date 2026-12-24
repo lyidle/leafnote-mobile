@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { run, scratch, win } from './run.mjs'
 import { inEmulator } from './emulator.mjs'
+import { testFonts } from './fonts.mjs'
 import { primaryBounds } from './screen.mjs'
 
 const base = 'org.leafnote.mobile'
@@ -47,8 +48,12 @@ export async function accept(env, signed) {
         const apk = signed ? signedFile : debugFile
         const result = device(['install', apk], { timeout: 90000 })
         if (!result.includes('Success')) throw new Error(result)
-        const launch = shell('am', 'start', '-W', '-n', build + '/' + base + '.MainActivity')
-        if (!launch.includes('Status: ok')) throw new Error(launch)
+        const start = () => {
+            const status = shell('am', 'start', '-W', '-n', build + '/' + base + '.MainActivity')
+            if (!status.includes('Status: ok')) throw new Error(status)
+            return status
+        }
+        const launch = start()
         console.log(build, '· API', api, launch.match(/TotalTime: \d+/)?.[0])
         await delay(1800)
         const pid = shell('pidof', build)
@@ -83,6 +88,8 @@ export async function accept(env, signed) {
         const stats = shell('dumpsys', 'meminfo', build)
         writeFileSync(join(out, 'report.txt'), [build, 'Android API ' + api, launch, stats,
             shell('dumpsys', 'gfxinfo', build)].join('\n'))
+        await testFonts(shell, build, start, tag => snapshot(device, out, tag))
+        check()
         if (shell('logcat', '-d', '-b', 'events', '-s', 'am_anr').split('\n').some(line => line.includes(',' + build + ','))) {
             throw new Error('应用无响应，请检查事件日志。')
         }
