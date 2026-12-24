@@ -134,24 +134,3 @@ fun Secondary(text: String, modifier: Modifier = Modifier) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
-
-@Composable
-fun EmptyState(icon: Symbol, title: String, hint: String, action: String, onClick: () -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().padding(20.dp).verticalScroll(rememberScrollState()),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Spacer(Modifier.height(32.dp))
-        Box(
-            Modifier.size(80.dp)
-                .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(25.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Mark(icon, MaterialTheme.colorScheme.primary, 38)
-        }
-        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Secondary(hint)
-        Button(onClick) { Text(action) }
-    }
-}

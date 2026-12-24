@@ -10,6 +10,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import org.leafnote.mobile.editor.Document
 import org.leafnote.mobile.library.Shelf
 import org.leafnote.mobile.plugins.PluginPage
@@ -59,7 +60,8 @@ private fun LeafNote(vm: NotesModel) {
                     Page.Plugins -> PluginPage({ vm.page = Page.Settings }, vm::from)
                 }
             }
-            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+            val inset = if (vm.page == Page.Shelf && !vm.trash) 84.dp else 0.dp
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = inset))
         }
     }
 }

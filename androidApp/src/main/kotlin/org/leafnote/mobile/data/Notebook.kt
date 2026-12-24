@@ -42,12 +42,7 @@ class Notebook(context: Context) : SQLiteOpenHelper(context, "notes.db", null, 1
                 buildList {
                     while (rows.moveToNext()) {
                         val title = rows.getString(1)
-                        val snippet =
-                            NoteFiles.editable(rows.getString(2))
-                                .trimStart('#', ' ', '\t', '\n')
-                                .removePrefix(title)
-                                .trim()
-                                .replace('\n', ' ')
+                        val snippet = noteSummary(rows.getString(2), title)
                         add(
                             Entry(
                                 rows.getLong(0),

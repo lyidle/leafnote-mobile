@@ -1,0 +1,106 @@
+{
+  "name": "leafnote-mobile",
+  "title": "墨页",
+  "id": "org.leafnote.mobile",
+  "trees": [
+    "androidApp/src/main/kotlin",
+    "androidApp/src/test/kotlin",
+    "shared/src/commonMain/kotlin",
+    "shared/src/commonTest/kotlin",
+    "ios/Sources",
+    "ios/Tests",
+    "harmony/core/src",
+    "harmony/entry/src/main/ets",
+    "harmony/entry/src/main/cpp",
+    "scripts",
+    "shared/src/jvmTest/kotlin"
+  ],
+  "entries": [
+    "androidApp/build.gradle.kts",
+    "androidApp/src/main/AndroidManifest.xml",
+    "shared/build.gradle.kts",
+    "ios/project.yml",
+    "harmony/AppScope/app.json5",
+    "harmony/entry/src/main/module.json5",
+    "harmony/core/build.gradle.kts",
+    "harmony/build.sh",
+    "plugins/catalog.tsv",
+    "locales/dev.zh-CN.json",
+    "scripts/signing/android.sha256",
+    "sourcemap/map.mjs",
+    "gradle/wrapper/gradle-wrapper.properties",
+    "build.gradle.kts",
+    "settings.gradle.kts"
+  ],
+  "groups": [
+    {
+      "name": "共享业务",
+      "summary": "文件编解码、Markdown 分段、日期模板、插件订阅与更新",
+      "prefixes": [
+        "shared/src/commonMain/"
+      ]
+    },
+    {
+      "name": "测试",
+      "summary": "共享层与桥接契约、Android 本地逻辑、Swift 存储回归",
+      "prefixes": [
+        "androidApp/src/test/",
+        "shared/src/commonTest/",
+        "ios/Tests/",
+        "shared/src/jvmTest/"
+      ]
+    },
+    {
+      "name": "安卓应用",
+      "summary": "Compose 界面、草稿、自动保存、预览和文件权限",
+      "prefixes": [
+        "androidApp/src/main/",
+        "androidApp/build.gradle.kts"
+      ]
+    },
+    {
+      "name": "苹果应用",
+      "summary": "SwiftUI 界面、本地存储、文件处理和系统集成",
+      "prefixes": [
+        "ios/Sources/",
+        "ios/project.yml"
+      ]
+    },
+    {
+      "name": "鸿蒙应用",
+      "summary": "ArkUI 界面、生命周期、系统服务和原生接口",
+      "prefixes": [
+        "harmony/entry/src/main/",
+        "harmony/AppScope/"
+      ]
+    },
+    {
+      "name": "鸿蒙共享层",
+      "summary": "Kotlin/Native 静态库、业务入口、ArkTS 桥接协议",
+      "prefixes": [
+        "harmony/core/"
+      ]
+    },
+    {
+      "name": "插件与语言",
+      "summary": "离线插件目录与开发菜单文案，手机界面使用简体中文",
+      "prefixes": [
+        "plugins/",
+        "locales/"
+      ]
+    },
+    {
+      "name": "开发与分发",
+      "summary": "构建入口、开发菜单、隔离验收和签名验证",
+      "prefixes": [
+        "scripts/",
+        "build.gradle.kts",
+        "settings.gradle.kts",
+        "gradle/",
+        "harmony/build.sh",
+        "shared/build.gradle.kts",
+        "sourcemap/map.mjs"
+      ]
+    }
+  ]
+}

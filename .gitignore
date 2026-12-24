@@ -58,3 +58,20 @@
 /harmony/oh_modules/
 /harmony/.preview/
 /harmony/build/
+
+# Keep local signing and device identity files out of source releases.
+*.dpapi
+*.gpg
+*.pfx
+*.kdbx
+*.pgp
+*.secring
+*.rev
+/.gnupg/
+/signing.local/
+adbkey
+adbkey.pub
+*.idsig
+private.asc
+password.txt
+recovery.txt

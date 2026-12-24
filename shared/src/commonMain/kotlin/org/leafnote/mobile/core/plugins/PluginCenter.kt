@@ -2,6 +2,14 @@ package org.leafnote.mobile.core
 
 private class Subscription(val plugin: Plugin, val enabled: Boolean)
 
+class PluginStatus
+internal constructor(
+    val installed: Boolean,
+    val enabled: Boolean,
+    val update: Boolean,
+    val conflict: Boolean,
+)
+
 /** A catalog is replaceable. Installed items come from an independently validated snapshot. */
 class PluginCenter {
     private var feed: Map<String, Plugin> = emptyMap()
@@ -41,11 +49,27 @@ class PluginCenter {
         }
 
     fun browse(installed: Boolean, query: String): List<Plugin> {
+        // A full ID from discovery must not match a different subscription after removal.
+        if (installed && (query in feed || query in subscriptions)) {
+            return listOfNotNull(subscriptions[query]?.plugin)
+        }
         val source = if (installed) subscriptions.values.map { it.plugin } else feed.values
         return source.filter { it.matches(query) }
     }
 
     fun installed(id: String) = id in subscriptions
+
+    /** Compare the displayed row, so a conflicting feed never blocks the installed copy. */
+    fun status(plugin: Plugin): PluginStatus {
+        val old = subscriptions[plugin.id]
+        val conflict = old != null && !plugin.sameSource(old.plugin)
+        return PluginStatus(
+            installed = old != null && !conflict,
+            enabled = old?.enabled == true && !conflict,
+            update = !conflict && hasUpdate(plugin.id),
+            conflict = conflict,
+        )
+    }
 
     fun enabled(id: String) = subscriptions[id]?.enabled == true
 

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 224" role="img">
+  <title>墨页 · LeafNote 手机端</title>
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2=".45"><stop stop-color="#f4f6ff"/><stop offset="1" stop-color="#e0e6ff"/></linearGradient></defs>
+  <rect width="1200" height="224" rx="28" fill="url(#bg)"/>
+  <g transform="translate(58 53) scale(2.45)">
+  <rect width="48" height="48" rx="10" fill="#4758D0"/>
+  <path d="M29 35H15V13H30V19M20 19H26M20 24H23M24 31L34 21L36 23L26 33L23 34Z" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </g>
+  <g font-family="system-ui, -apple-system, Segoe UI, Noto Sans CJK SC, sans-serif">
+    <text x="216" y="111" font-size="56" font-weight="700" fill="#202b55">墨页<tspan dx="24" font-size="47">LeafNote</tspan></text>
+    <text x="218" y="160" font-size="24" font-weight="600" fill="#46559f">Android    ·    iOS    ·    HarmonyOS</text>
+  </g>
+  <g fill="#5365cf">
+    <g transform="translate(888 104) rotate(-9)"><rect x="-128" y="-72" width="270" height="178" rx="18" fill="#cdd9ff" opacity=".82"/></g>
+    <g transform="translate(952 114) rotate(8)"><rect x="-142" y="-89" width="268" height="178" rx="21" fill="#fff"/><path d="M-108 -48H-24 M-108 -10H87 M-108 17H56 M-108 44H28" stroke="#c5cdf5" stroke-width="9" stroke-linecap="round"/><path d="M-108 -48H-23" stroke="#6170d9" stroke-width="11" stroke-linecap="round"/><path d="M47 44 l12 12 29 -33" stroke="#2e9876" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+  </g>
+</svg>

@@ -23,9 +23,8 @@ final class PluginStore: ObservableObject {
     }
 
     func list(_ installed: Bool, _ query: String) -> [Plugin] { center.browse(installed: installed, query: query) }
-    func installed(_ p: Plugin) -> Bool { center.installed(id: p.id) }
+    func status(_ p: Plugin) -> PluginStatus { center.status(plugin: p) }
     func enabled(_ p: Plugin) -> Bool { center.enabled(id: p.id) }
-    func update(_ p: Plugin) -> Bool { center.hasUpdate(id: p.id) }
     func active(_ id: String) -> Plugin? { center.active(id: id) }
     func subscribe(_ p: Plugin) { change { center.subscribe(id: p.id) } }
     func toggle(_ p: Plugin) { change { center.toggle(id: p.id) } }

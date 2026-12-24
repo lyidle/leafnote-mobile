@@ -16,12 +16,10 @@ internal constructor(
     val content: String,
     val local: Boolean,
 ) {
-    internal fun newerThan(old: Plugin) =
-        id == old.id &&
-            author == old.author &&
-            kind == old.kind &&
-            local == old.local &&
-            version > old.version
+    internal fun sameSource(other: Plugin) =
+        id == other.id && author == other.author && kind == other.kind && local == other.local
+
+    internal fun newerThan(old: Plugin) = sameSource(old) && version > old.version
 
     internal fun matches(query: String): Boolean =
         query.trim().split(' ').all { word ->
@@ -58,7 +56,9 @@ internal fun readRow(row: String, local: Boolean): Plugin {
 
 internal fun parseCatalog(text: String, local: Boolean): Map<String, Plugin> {
     require(text.length <= CATALOG_LIMIT && text.encodeToByteArray().size <= CATALOG_LIMIT)
-    val rows = text.removeSuffix("\n").removeSuffix("\r").lineSequence().iterator()
+    val normalized = text.replace("\r\n", "\n")
+    require('\r' !in normalized)
+    val rows = normalized.removeSuffix("\n").lineSequence().iterator()
     require(rows.hasNext() && rows.next() == HEADER)
     val catalog = linkedMapOf<String, Plugin>()
     while (rows.hasNext()) {

@@ -19,10 +19,14 @@ android {
         applicationId = "org.leafnote.mobile"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
+        versionCode = 103
         versionName = "0.1.0"
     }
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/appAssets"))
+    buildTypes.getByName("debug") {
+        applicationIdSuffix = ".dev"
+        versionNameSuffix = "-dev"
+    }
     buildTypes.getByName("release") {
         isMinifyEnabled = true
         isShrinkResources = true

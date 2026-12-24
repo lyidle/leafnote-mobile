@@ -53,6 +53,12 @@ struct Plugins {
   }
 
   private change(op: string, item: Plugin): void {
+    if (op === 'manage') {
+      this.query = item.id
+      this.tab = 1
+      this.search()
+      return
+    }
     if (op === 'apply') {
       const body = request('apply', item.id, now())
       if (body.length > 0) {

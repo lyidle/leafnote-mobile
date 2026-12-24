@@ -26,6 +26,9 @@ export struct PluginCard {
       Text(this.item.author + ' · v' + this.item.version + (this.item.local ? ' · 本地' : ' · 社区'))
         .fontColor($r('app.color.sub')).fontSize(13)
       Text(this.item.summary).fontSize(15).fontColor($r('app.color.ink')).lineHeight(23)
+      if (this.item.conflict) {
+        Text('来源或作者不同，请先到「已安装」移除旧版。').fontSize(14).fontColor($r('app.color.sub'))
+      }
       if (this.preview) {
         Text(this.item.content.replace(/\\n/g, '\n')).fontSize(14).fontColor($r('app.color.sub'))
           .width('100%').padding(12).borderRadius(12).backgroundColor($r('app.color.paper'))
@@ -35,7 +38,9 @@ export struct PluginCard {
         Action({ text: this.preview ? '收起' : '预览', tap: () => {
           this.getUIContext().animateTo({ duration: 160 }, () => this.preview = !this.preview)
         } })
-        if (!this.item.installed || this.item.update) {
+        if (this.item.conflict) {
+          Action({ text: '查看旧版', tap: () => this.change('manage') })
+        } else if (!this.item.installed || this.item.update) {
           Action({ text: this.item.installed ? '更新' : '订阅', primary: true, tap: () => this.change('subscribe') })
         } else if (!this.manage) {
           Text('已订阅').fontSize(14).height(40).fontColor($r('app.color.sub'))

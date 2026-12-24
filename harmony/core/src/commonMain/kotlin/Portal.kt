@@ -14,6 +14,7 @@ class Portal {
             "snapshot" -> plugins.snapshot()
             "list" ->
                 plugins.browse(number == 1L, a).joinToString("\n") { p ->
+                    val status = plugins.status(p)
                     listOf(
                             p.id,
                             p.version,
@@ -23,9 +24,10 @@ class Portal {
                             p.kind,
                             p.content,
                             p.local.flag(),
-                            plugins.installed(p.id).flag(),
-                            plugins.enabled(p.id).flag(),
-                            plugins.hasUpdate(p.id).flag(),
+                            status.installed.flag(),
+                            status.enabled.flag(),
+                            status.update.flag(),
+                            status.conflict.flag(),
                         )
                         .joinToString("\t")
                 }

@@ -13,6 +13,48 @@
 | [harmony/core](../harmony/core) | Kotlin/Native 静态库和 ArkTS 调用入口 |
 | [plugins](../plugins/catalog.tsv) | 内置离线目录，三个平台打包同一份内容 |
 
+## 开发菜单与隔离验收
+
+安装 Node.js 20 或更新版本。Windows 和其他平台共享 [scripts/dev/](../scripts/dev/) 中的命令。使用方向键或行首快捷键定位，Enter 执行，P 预览，Q 或 Esc 退出。无交互终端时只列出命令。
+
+```powershell
+.\scripts\dev.ps1
+.\scripts\dev.ps1 -List
+.\scripts\dev.ps1 -Action android-qa -Plan
+node scripts/dev.mjs android-build
+node scripts/dev.mjs android-signed-qa --plan
+node scripts/dev/test.mjs
+```
+
+| 命令 | 行为 |
+| --- | --- |
+| `android-build` | 只编译 .dev 调试包。 |
+| `android-dev` | 编译并安装到 `ANDROID_SERIAL` 明确指定的设备，启动开发版。 |
+| `check` | 检查源码地图和插件目录，运行共享层、Android 单测和调试版、正式版 Lint。 |
+| `android-qa` | 编译开发版，创建临时 AVD 验收。 |
+| `android-signed-qa` | 先验签，再将 `dist/` 下的正式 APK 安装到全新模拟器。 |
+| `release` | 编译经过 R8 和资源收缩的未签名 APK。 |
+| `sign` / `verify` | 编译并签署正式包，或只校验正式包。 |
+| `ios` / `harmony` | 使用对应平台工具链构建模拟器应用或未签名 HAP。 |
+
+命令行直接执行 `node scripts/dev.mjs <命令>`，追加 `--plan` 只预览步骤。`local/dev.json` 只放本机配置并优先于同名环境变量。可配置 `JAVA_HOME`、`ANDROID_HOME`、`GRADLE_USER_HOME`、`DEVECO_SDK_HOME`、`APP_SIGNING_HOME`、`ANDROID_SERIAL`、`QA_API`，取值为字符串，目录使用绝对路径。不要保存口令。
+
+隔离验收需 Android Emulator、platform-tools、可用虚拟化加速和匹配的 AOSP `default` 镜像。x86_64 主机默认使用 `system-images;android-36;default;x86_64`，可在安装对应镜像后将 `QA_API` 设为 `"26"` 检查 Android 8.0。脚本新建专用 adb 端口、密钥和 AVD，通过名称确认归属。启动后检查前台窗口、横屏主操作和崩溃日志，在 `target/qa/check-…/` 保留截图与内存、帧统计，再回收临时设备。API 29 起附加系统夜间模式截图。
+
+## Android 发布签名
+
+维护者使用 PowerShell 7.4 和 Android Build Tools 35.0.0。源码仓只记录[正式证书的 SHA-256 指纹](../scripts/signing/android.sha256)。首次构建自己的分支时使用独立应用标识、证书和对应指纹。未持有发布密钥的开发者可直接运行开发版和未签名构建。
+
+```sh
+node scripts/dev.mjs sign
+node scripts/dev.mjs verify
+node scripts/dev.mjs android-signed-qa
+```
+
+正式包位于 `dist/LeafNote-Android-universal.apk`。校验同时检查对齐、v2 和 v3 签名、签名者数量和证书指纹，校验无需私钥。签署入口读取本项目 `local/signing/android/` 下的 `release.p12` 与 `alias.txt`。CI 可用 `APP_SIGNING_HOME` 指定包含 `android/` 的签名根目录。本机使用当前用户保护的 `password.dpapi`，其他工作环境只在签名进程中提供 `ANDROID_RELEASE_PASSWORD`。同一应用更新需使用原发布身份。
+
+若要单独校验已取得的发布包，可用 `pwsh -NoProfile -File scripts/sign.ps1 -VerifyOnly -OutputDirectory <目录>`。清单、私钥与恢复资料分别保管。
+
 ## Android
 
 使用 JDK 17、Android SDK 36 和 Build Tools 35.0.0。设置 `JAVA_HOME` 与 `ANDROID_HOME` 或将 SDK 位置写到本机 `local.properties`。项目固定 Gradle Wrapper、Kotlin 和 Android Gradle Plugin 的版本。首次构建需要访问依赖仓库。
@@ -28,7 +70,7 @@ node scripts/check/plugins.mjs
 
 - Android 最低 API 26。调试版可用 `./gradlew :androidApp:installDebug` 安装到专用测试设备。
 - 发布包位于 `androidApp/build/outputs/apk/release/androidApp-release-unsigned.apk`。构建使用 R8、资源收缩和库语言过滤。原生库随通用 APK 压缩，安装时只提取当前 ABI。
-- 使用自己的发布证书对齐并签名，随后运行 `apksigner verify --verbose`。不要将密钥、密码、签名参数或设备数据提交到仓库。
+- 本仓正式包使用上面的发布签名流程。独立发行时使用自己的证书，随后运行 `apksigner verify --verbose`。不要将密钥、密码、签名参数或设备数据提交到仓库。
 - [共享测试](../shared/src/commonTest/kotlin)覆盖内容规则、订阅状态和异常输入。[Android 测试](../androidApp/src/test/kotlin)覆盖保存失败重试与写入中的撤销。JVM 测试也会编译鸿蒙手机使用的业务入口。
 
 ## iOS
@@ -64,3 +106,19 @@ swiftc ios/Sources/Storage/*.swift ios/Tests/StorageCheck.swift -o "$TMPDIR/leaf
 ## 交付前
 
 检查离线启动、返回手势、深浅主题、窄屏和横屏、导入取消、权限撤回、保存失败、冷启动恢复以及插件的订阅到移除流程。使用同一测试设备、数据集和发布配置记录包体、系统应用占用、空闲和操作时的资源使用。区分模拟器结果和真机数据。变更依赖后复核随包声明和许可。
+
+## 签名备份与恢复
+
+当前项目的签名材料放在 `local/signing/`，不随 Git、源码包和应用分发。备份工具使用 Windows 当前账户保护本地口令，依赖 PowerShell 7.4+ 和 Git for Windows 自带的 GnuPG。请在可信工作副本和私密终端操作。不要对项目执行会删除忽略文件的清理命令。
+
+| 操作 | 在项目根目录运行 |
+| --- | --- |
+| 查看本地目录并初始化访问权限 | `pwsh -NoProfile -File scripts/signing/backup.ps1 -Init` |
+| 首次备份已有签名材料 | `pwsh -NoProfile -File scripts/signing/backup.ps1 -Create` |
+| 检查备份与当前签名身份 | `pwsh -NoProfile -File scripts/signing/backup.ps1 -Check` |
+| 本人查看恢复码 | `pwsh -NoProfile -File scripts/signing/backup.ps1 -ShowRecoveryCode` |
+| 从离线备份恢复 | `pwsh -NoProfile -File scripts/signing/backup.ps1 -Restore` |
+
+1. 先执行检查，将 `local/signing/backup/leafnote-mobile-recovery.zip.gpg` 复制到其他存储介质。每个项目有独立恢复码。关闭录屏和终端转录后，使用查看命令并手动输入 `SHOW`，将恢复码存入独立的密码管理器。不要把码贴到命令参数、聊天、日志或工单中。
+2. 在新机器的可信项目中先运行 `-Init`，把加密包按原文件名放回 `local/signing/backup/`。运行 `-Restore`，按提示输入恢复码，再执行 `-Check` 和发布包验签。已有签名目录不会被覆盖。
+3. 私钥、口令与恢复码遗失可能导致无法发布更新。仅复制受当前 Windows 用户保护的 `.dpapi` 文件无法在另一账户恢复。请定期验证离线副本。

@@ -27,7 +27,10 @@ struct PluginScreen: View {
             }
             ForEach(items, id: \.id) { item in
                 Section {
-                    PluginCard(item: item, installed: installed) { pending = item }
+                    PluginCard(item: item, installed: installed, showInstalled: {
+                        query = item.id
+                        installed = true
+                    }, remove: { pending = item })
                 }
             }
         }

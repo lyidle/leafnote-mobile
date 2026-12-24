@@ -48,3 +48,7 @@ node scripts/check/plugins.mjs demo.tsv
 ## 实现位置
 
 [清单校验](../shared/src/commonMain/kotlin/org/leafnote/mobile/core/plugins/Catalog.kt) · [订阅逻辑](../shared/src/commonMain/kotlin/org/leafnote/mobile/core/plugins/PluginCenter.kt) · [Android 页面](../androidApp/src/main/kotlin/org/leafnote/mobile/plugins/PluginPage.kt) · [iOS 页面](../ios/Sources/Plugins/PluginScreen.swift) · [ArkUI 页面](../harmony/entry/src/main/ets/pages/Plugins.ets)
+
+## 切换目录与同名作品
+
+从本地或社区目录切回内置目录时，Android 可打开右上角的「目录 → 恢复内置目录」，iOS 和鸿蒙手机使用插件页内的内置目录入口。切换目录不会删除订阅。遇到编号相同、作者或来源不同的作品时，先到「已安装」核对旧版，确认需要切换后再卸载并重新订阅。

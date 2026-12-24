@@ -26,16 +26,25 @@ fun PluginPage(back: () -> Unit, use: (Plugin) -> Unit, vm: Plugins = viewModel(
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) {
                 installed = false
-                vm.refresh(uri)
+                query = ""
+                vm.importCatalog(uri)
             }
         }
     Column {
         TitleBar("插件中心", back) {
-            Action(Symbol.Import, "导入目录", !vm.busy) { picker.launch(arrayOf("*/*")) }
-            Action(Symbol.Refresh, "刷新目录", !vm.busy) {
-                installed = false
-                vm.refresh()
-            }
+            CatalogMenu(
+                enabled = !vm.busy,
+                importFile = { picker.launch(arrayOf("*/*")) },
+                refresh = {
+                    installed = false
+                    vm.refresh()
+                },
+                bundled = {
+                    installed = false
+                    query = ""
+                    vm.bundled()
+                },
+            )
         }
         BoxWithConstraints(Modifier.padding(horizontal = 18.dp)) {
             val tabs: @Composable () -> Unit = {
@@ -75,7 +84,17 @@ fun PluginPage(back: () -> Unit, use: (Plugin) -> Unit, vm: Plugins = viewModel(
                         }
                     }
                 items(entries, key = { it.id }) { plugin ->
-                    PluginCard(plugin, vm, tab, { confirm = plugin }, { installed = true }, use)
+                    PluginCard(
+                        plugin,
+                        vm,
+                        tab,
+                        remove = { confirm = plugin },
+                        manage = { id ->
+                            if (id != null) query = id
+                            installed = true
+                        },
+                        use = use,
+                    )
                 }
             }
         }
@@ -99,17 +118,54 @@ fun PluginPage(back: () -> Unit, use: (Plugin) -> Unit, vm: Plugins = viewModel(
 }
 
 @Composable
+private fun CatalogMenu(
+    enabled: Boolean,
+    importFile: () -> Unit,
+    refresh: () -> Unit,
+    bundled: () -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    fun choose(action: () -> Unit) {
+        expanded = false
+        action()
+    }
+    Box {
+        TextButton(onClick = { expanded = true }, enabled = enabled) {
+            Text("目录")
+            Mark(Symbol.Down, size = 18)
+        }
+        DropdownMenu(expanded, { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text("导入本地目录") },
+                leadingIcon = { Mark(Symbol.Import) },
+                onClick = { choose(importFile) },
+            )
+            DropdownMenuItem(
+                text = { Text("刷新社区目录") },
+                leadingIcon = { Mark(Symbol.Refresh) },
+                onClick = { choose(refresh) },
+            )
+            DropdownMenuItem(
+                text = { Text("恢复内置目录") },
+                leadingIcon = { Mark(Symbol.Plugins) },
+                onClick = { choose(bundled) },
+            )
+        }
+    }
+}
+
+@Composable
 private fun PluginCard(
     p: Plugin,
     vm: Plugins,
     installed: Boolean,
     remove: () -> Unit,
-    manage: () -> Unit,
+    manage: (String?) -> Unit,
     use: (Plugin) -> Unit,
 ) {
     val center = vm.center
     var detail by rememberSaveable(p.id) { mutableStateOf(false) }
-    val enabled = center.enabled(p.id)
+    val status = remember(p, vm.revision) { center.status(p) }
     val available = !vm.busy
     Panel {
         Row(
@@ -120,7 +176,7 @@ private fun PluginCard(
             Secondary("v" + p.version)
             if (installed)
                 Switch(
-                    enabled,
+                    status.enabled,
                     { vm.change(p.id, Edit.Toggle) },
                     modifier = Modifier.semantics { contentDescription = "启用" + p.name },
                     enabled = available,
@@ -128,6 +184,7 @@ private fun PluginCard(
         }
         Secondary(p.author + if (p.local) "  ·  本地" else "")
         Text(p.summary, style = MaterialTheme.typography.bodyMedium)
+        if (status.conflict) Secondary("来源或作者不同，请先到「已安装」移除旧版。")
         AnimatedVisibility(detail) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Secondary(p.id)
@@ -146,16 +203,20 @@ private fun PluginCard(
             TextButton({ detail = !detail }) { Text(if (detail) "收起" else "详情") }
             if (installed) {
                 TextButton(remove, enabled = available) { Text("卸载") }
-                if (enabled)
+                if (status.enabled)
                     FilledTonalButton({ center.active(p.id)?.let(use) }, enabled = available) {
                         Text("用模板新建")
                     }
             }
-            if (!center.installed(p.id) || center.hasUpdate(p.id)) {
+            if (status.conflict) {
+                OutlinedButton({ manage(p.id) }, enabled = available) { Text("查看旧版") }
+            } else if (!status.installed || status.update) {
                 Button({ vm.change(p.id, Edit.Subscribe) }, enabled = available) {
-                    Text(if (center.installed(p.id)) "更新" else "订阅")
+                    Text(if (status.update) "更新" else "订阅")
                 }
-            } else if (!installed) OutlinedButton(manage) { Text("已安装") }
+            } else if (!installed) {
+                OutlinedButton({ manage(null) }) { Text("已安装") }
+            }
         }
     }
 }

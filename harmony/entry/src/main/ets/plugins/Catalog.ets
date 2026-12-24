@@ -17,6 +17,7 @@ export class Plugin {
   installed: boolean
   enabled: boolean
   update: boolean
+  conflict: boolean
 
   constructor(row: string) {
     const fields = row.split('\t')
@@ -30,6 +31,7 @@ export class Plugin {
     this.installed = fields[8] === '1'
     this.enabled = fields[9] === '1'
     this.update = fields[10] === '1'
+    this.conflict = fields[11] === '1'
   }
 }
 

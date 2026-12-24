@@ -35,7 +35,7 @@ class Plugins(app: Application) : AndroidViewModel(app) {
         run("无法读取插件库，已保留原文件") {
             val initial =
                 withContext(Dispatchers.IO) {
-                    val builtIn = app.assets.open("catalog.tsv").catalog()
+                    val builtIn = readBundled()
                     val saved =
                         try {
                             file.readFully().decodeToString(throwOnInvalidSequence = true)
@@ -49,20 +49,24 @@ class Plugins(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun refresh(local: Uri? = null) {
+    private fun readBundled() = getApplication<Application>().assets.open("catalog.tsv").catalog()
+
+    fun bundled() = loadCatalog(false, "已恢复内置目录", ::readBundled)
+
+    fun refresh() = loadCatalog(false, "已刷新社区目录", ::download)
+
+    fun importCatalog(uri: Uri) =
+        loadCatalog(true, "已读入本地目录") {
+            requireNotNull(getApplication<Application>().contentResolver.openInputStream(uri))
+                .catalog()
+        }
+
+    private fun loadCatalog(local: Boolean, message: String, read: () -> String) {
         if (!healthy) return
         run("目录不可用，已保留当前列表") {
-            val data =
-                withContext(Dispatchers.IO) {
-                    if (local == null) download()
-                    else
-                        requireNotNull(
-                                getApplication<Application>().contentResolver.openInputStream(local)
-                            )
-                            .catalog()
-                }
-            check(center.refresh(data, local != null))
-            status = if (local == null) "目录已更新" else "已读入本地目录"
+            val data = withContext(Dispatchers.IO) { read() }
+            check(center.refresh(data, local))
+            status = message
         }
     }
 
