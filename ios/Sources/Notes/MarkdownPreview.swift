@@ -12,7 +12,7 @@ struct MarkdownPreview: View {
                 if !ready { ProgressView() }
                 else if lines.isEmpty { EmptyState(symbol: "doc", title: "空白页", detail: "切到编辑模式开始写作。") }
                 ForEach(lines, id: \.offset) { block in render(block) }
-            }.padding(20)
+            }.appFont(.body).padding(20)
         }
         .task(id: text) {
             let raw = text
@@ -26,6 +26,14 @@ struct MarkdownPreview: View {
         }
     }
 
+    private func inline(_ value: String) -> Text {
+        if let formatted = try? AttributedString(markdown: value,
+                options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)) {
+            return Text(formatted)
+        }
+        return Text(verbatim: value)
+    }
+
     @ViewBuilder private func render(_ block: Block) -> some View {
         switch block.type {
         case "task":
@@ -35,17 +43,17 @@ struct MarkdownPreview: View {
                 HStack(alignment: .top) {
                     Image(systemName: block.checked ? "checkmark.square.fill" : "square")
                         .accessibilityLabel(block.checked ? "已完成" : "未完成")
-                    Text(verbatim: block.text).strikethrough(block.checked).foregroundStyle(.primary)
+                    inline(block.text).strikethrough(block.checked).foregroundStyle(.primary)
                 }.frame(maxWidth: .infinity, minHeight: 33, alignment: .leading).contentShape(Rectangle())
             }
         case "heading":
-            Text(verbatim: block.text).appFont(block.level == 1 ? .title : block.level == 2 ? .title2 : .headline)
+            inline(block.text).appFont(block.level == 1 ? .title : block.level == 2 ? .title2 : .headline)
                 .bold().padding(.top, 4).accessibilityAddTraits(.isHeader)
         case "quote":
-            Text(verbatim: block.text).foregroundStyle(.secondary).padding(.leading, 12)
+            inline(block.text).foregroundStyle(.secondary).padding(.leading, 12)
                 .overlay(alignment: .leading) { Capsule().fill(Color.accentInk).frame(width: 3) }
         case "rule": Divider()
-        case "list": Text(verbatim: "•  " + block.text)
+        case "list": inline("•  " + block.text)
         case "code":
             VStack(alignment: .leading, spacing: 8) {
                 if !block.language.isEmpty { Text(verbatim: block.language).appFont(.caption).foregroundStyle(.secondary) }
@@ -54,9 +62,7 @@ struct MarkdownPreview: View {
                 }
             }.padding(12).background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
         default:
-            if let formatted = try? AttributedString(markdown: block.text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)) {
-                Text(formatted).textSelection(.enabled)
-            } else { Text(verbatim: block.text).textSelection(.enabled) }
+            inline(block.text).textSelection(.enabled)
         }
     }
 }

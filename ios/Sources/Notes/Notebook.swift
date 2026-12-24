@@ -3,40 +3,67 @@ import LeafCore
 
 @MainActor
 final class Notebook: ObservableObject {
-    enum Screen: Hashable { case document(Int64) }
+    enum Screen: Hashable { case document(Int64), settings, plugins }
     let db = NoteTable()
     @Published var path: [Screen] = []
     @Published var error: String?
     @Published private(set) var rows = [NoteRow]()
     @Published private(set) var loading = true
+    @Published private(set) var refreshing = false
+    @Published private(set) var changing = false
+    @Published var copyNotice: UUID?
+    @Published private(set) var selecting = false
+    @Published private(set) var selected = Set<Int64>()
     @Published private(set) var opening = false
     @Published var query = "" { didSet { refresh(debounce: true) } }
-    @Published var trash = false { didSet { rows = []; loading = true; refresh() } }
+    @Published private(set) var summary = GroupSummary()
+    @Published private(set) var scope = ShelfScope.all
+    @Published var byTitle = UserDefaults.standard.bool(forKey: "byTitle") {
+        didSet { UserDefaults.standard.set(byTitle, forKey: "byTitle"); refresh() }
+    }
+    var trash: Bool { scope == .trash }
     private var filter: Task<Void, Never>?
     private(set) var drafts: [Int64: Draft] = [:]
 
     init() { refresh() }
 
+    func select(_ next: ShelfScope) {
+        scope = next
+        query = ""
+        rows = []
+        loading = true
+        refresh()
+    }
+
     func refresh(debounce: Bool = false) {
+        endSelection()
+        refreshing = true
         filter?.cancel()
         filter = Task {
             if debounce { try? await Task.sleep(nanoseconds: 150_000_000) }
             guard !Task.isCancelled else { return }
             do {
-                let result = try await db.list(trash: trash, query: query.trimmingCharacters(in: .whitespacesAndNewlines))
+                let counts = try await db.summary()
+                guard !Task.isCancelled else { return }
+                summary = counts
+                let key = query.trimmingCharacters(in: .whitespacesAndNewlines)
+                let result = try await db.list(scope: scope, query: key, byTitle: byTitle)
                 guard !Task.isCancelled else { return }
                 rows = result
             } catch {
                 guard !Task.isCancelled else { return }
+                rows = []
                 self.error = "读取笔记失败。"
             }
             loading = false
+            refreshing = false
         }
     }
 
     func open(_ id: Int64? = nil, initial: String = "", file: URL? = nil) {
-        guard !opening else { return }
+        guard !opening, !changing, !selecting else { return }
         opening = true
+        let groupID = scope.groupID
         Task {
             defer { opening = false }
             do {
@@ -52,9 +79,9 @@ final class Notebook: ObservableObject {
                         raw = try await Task.detached { try LocalFiles.text(at: file, maxBytes: 2 * 1024 * 1024) }.value
                     }
                     guard NoteFiles.shared.valid(raw: raw) else { throw CocoaError(.fileReadCorruptFile) }
-                    key = try await db.insert(title: NoteFiles.shared.title(body: raw), body: raw)
+                    key = try await db.insert(title: NoteFiles.shared.title(body: raw), body: raw, groupID: groupID)
                     drafts[key] = Draft(id: key, raw: raw)
-                    if trash { trash = false }
+                    if trash { select(.all) }
                     query = ""
                 }
                 path = [.document(key)]
@@ -77,11 +104,44 @@ final class Notebook: ObservableObject {
         }
     }
 
-    func change(_ row: NoteRow, _ action: NoteTable.Change) {
-        guard drafts[row.id] == nil else { error = "请先保存笔记。"; return }
+    var canOrganize: Bool { !opening && !refreshing && !changing && !rows.isEmpty }
+
+    func beginSelection(_ id: Int64? = nil) {
+        guard canOrganize else { return }
+        selected = id.map { Set([$0]) } ?? []
+        selecting = true
+    }
+
+    func endSelection() {
+        guard selecting else { return }
+        selected.removeAll()
+        selecting = false
+    }
+
+    func toggle(_ id: Int64) {
+        guard selecting, canOrganize else { return }
+        if !selected.insert(id).inserted { selected.remove(id) }
+    }
+
+    func toggleAll() {
+        guard selecting, canOrganize else { return }
+        selected = selected.count == rows.count ? [] : Set(rows.map(\.id))
+    }
+
+    func change(_ ids: Set<Int64>, _ action: NoteTable.Change) {
+        guard canOrganize, !ids.isEmpty, ids.isSubset(of: rows.map(\.id)) else { return }
+        guard ids.allSatisfy({ drafts[$0] == nil }) else {
+            error = "所选笔记中有未保存的内容，请先保存。"
+            return
+        }
+        changing = true
         Task {
-            do { try await db.change(row.id, action); refresh() }
-            catch { self.error = "无法完成操作。" }
+            defer { changing = false }
+            do {
+                try await db.change(Array(ids), action)
+                if case .duplicate = action { copyNotice = UUID() }
+                refresh()
+            } catch { self.error = "操作未完成，所选笔记均未更改。" }
         }
     }
 

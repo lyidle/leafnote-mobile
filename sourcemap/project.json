@@ -5,6 +5,7 @@
   "trees": [
     "androidApp/src/main/kotlin",
     "androidApp/src/test/kotlin",
+    "androidApp/src/androidTest/kotlin",
     "shared/src/commonMain/kotlin",
     "shared/src/commonTest/kotlin",
     "ios/Sources",
@@ -41,16 +42,17 @@
   "groups": [
     {
       "name": "共享业务",
-      "summary": "文件编解码、Markdown 分段、日期模板、插件订阅与更新",
+      "summary": "文件命名、Markdown 分段和查找、日期模板、插件订阅与更新",
       "prefixes": [
         "shared/src/commonMain/"
       ]
     },
     {
       "name": "测试",
-      "summary": "共享层与桥接契约、Android 本地逻辑、Swift 存储回归",
+      "summary": "共享层与桥接、Android 单元测试和模拟器数据库回归、Swift 存储回归",
       "prefixes": [
         "androidApp/src/test/",
+        "androidApp/src/androidTest/",
         "shared/src/commonTest/",
         "ios/Tests/",
         "shared/src/jvmTest/"
@@ -58,7 +60,7 @@
     },
     {
       "name": "安卓应用",
-      "summary": "Compose 界面、草稿、自动保存、预览和文件权限",
+      "summary": "分组与回收站、编辑与查找、预览、自动保存、变更记录和笔记库导出",
       "prefixes": [
         "androidApp/src/main/",
         "androidApp/build.gradle.kts"

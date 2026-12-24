@@ -2,15 +2,15 @@
 
 <div align="center">
 
-**随手记下一段 Markdown，把草稿整理成清单。**
+**随手写下想法，整理成分组，把 Markdown 带到电脑上接着写。**
 
-[上手指南](docs/guide.md)　·　[插件中心](docs/plugins.md)　·　[开发与验收](docs/build.md)　·　[源码地图](sourcemap/INDEX.md)　·　[桌面版](https://github.com/lyidle/leafnote-desktop)
+[上手指南](docs/guide.md)　·　[资料导出](docs/library.md)　·　[插件中心](docs/plugins.md)　·　[开发与验收](docs/build.md)　·　[源码地图](sourcemap/INDEX.md)　·　[桌面版](https://github.com/lyidle/leafnote-desktop)
 
 </div>
 
-| [![安卓笔记与正文摘要](docs/notes.png)](docs/notes.png) | [![安卓清单与引用预览](docs/preview.png)](docs/preview.png) | [![安卓插件中心 · 深色模式](docs/plugins.png)](docs/plugins.png) |
+| [![安卓双列笔记](docs/notes.png)](docs/notes.png) | [![安卓清单与引用预览](docs/preview.png)](docs/preview.png) | [![安卓批量整理](docs/multi.png)](docs/multi.png) |
 | :---: | :---: | :---: |
-| 笔记与正文摘要 | 清单与引用预览 | 插件中心 · 深色模式 |
+| 双列笔记 | 清单与引用预览 | 批量整理 |
 
 <p align="center"><sub>Android 16 模拟器实拍 · 演示数据 · 点击图片可查看原图</sub></p>
 
@@ -18,20 +18,23 @@
 
 在「设置 → 应用字体」切换**霞鹜文楷**与 **Mochi Mono**，默认使用文楷。编辑与预览共用所选字体，Markdown 原文保持不变。
 
-1. **记录**　新建笔记，或导入 UTF-8 的 Markdown 和纯文本文件。导入会创建本地副本，编辑时自动保存。
-2. **排版**　在编辑与预览间切换，核对标题、清单和引用。常用的 Markdown 标记可以从键盘上方的工具栏插入。
-3. **找回**　按标题或正文搜索，置顶常用笔记。误删后从回收站恢复。需要转到电脑继续写时，导出 Markdown 文件。
+1. **记录**　点右下角的加号，或从「更多操作」导入 Markdown 与纯文本。编辑时自动保存。撤销、重做和文内查找都在编辑页。
+2. **整理**　用双列卡片浏览摘要，或切到单列列表。点左上角的分组名切换范围，长按笔记可批量移动或删除。
+3. **核对**　在预览里勾选清单，回到编辑页就能看到对应的 Markdown 标记。误删的笔记可以从回收站恢复。
+4. **带到电脑**　Android 在「更多操作 → 导出笔记库」生成包含分组目录和正文的 ZIP。解压后，用桌面版打开「笔记」文件夹。[了解导出内容](docs/library.md)
 
 <details>
-<summary>查看编辑工具栏与 Markdown 源文</summary>
+<summary>查看编辑工具栏、笔记分组和插件中心</summary>
 
-<p align="center"><img src="docs/editor.png" alt="Markdown 编辑页" width="320"></p>
+| [![安卓Markdown 编辑](docs/editor.png)](docs/editor.png) | [![安卓笔记分组](docs/groups.png)](docs/groups.png) | [![安卓插件中心 · 深色模式](docs/plugins.png)](docs/plugins.png) |
+| :---: | :---: | :---: |
+| Markdown 编辑 | 笔记分组 | 插件中心 · 深色模式 |
 
 </details>
 
 ## 版本与平台
 
-当前版本 **0.1.0**。Android 构建号 **104**，通用签名 APK 约 **13.52 MiB**。在 Android 16 x86_64 模拟器上覆盖安装后，系统设置显示应用本体为 **16.93 MB**，不含个人数据和缓存。APK 启用了 R8 和资源收缩，安装占用随设备和系统而变。
+当前版本 **0.1.0**。Android 构建号 **105**，通用签名 APK 约 **13.61 MiB**。在 Android 16 x86_64 模拟器上覆盖安装后，系统设置显示应用本体为 **17.19 MB**，不含个人数据和缓存。APK 启用了 R8 和资源收缩，安装占用随设备和系统而变。
 
 | 平台 | 系统和架构 | 界面与验收范围 |
 | --- | --- | --- |

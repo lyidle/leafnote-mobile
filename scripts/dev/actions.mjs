@@ -51,15 +51,16 @@ export const items = [
         launch(env)
     }, true),
     command('android-build', [debug], () => gradle(config(), debug)),
-    command('check', ['检查源码地图与插件目录', ...checks], () => {
+    command('check', ['检查源码地图、插件和资料导出格式', ...checks], () => {
         run(node, ['sourcemap/map.mjs', 'check'])
         run(node, ['scripts/check/plugins.mjs'])
+        run(node, ['scripts/check/library.mjs', '--self-test'])
         run(node, ['scripts/fonts.mjs'])
         gradle(config(), ...checks)
     }),
-    command('android-qa', [debug, ...qaSteps], () => {
+    command('android-qa', [debug, ':androidApp:assembleDebugAndroidTest', '在临时库检查事务、身份、删除和导出', ...qaSteps], () => {
         const env = config()
-        gradle(env, debug)
+        gradle(env, debug, ':androidApp:assembleDebugAndroidTest')
         return accept(env, false)
     }),
     command('android-signed-qa', ['检查 dist 中的 LeafNote-Android-universal.apk', ...qaSteps], () => {

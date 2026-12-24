@@ -5,201 +5,231 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.*
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.staggeredgrid.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
-import java.time.*
-import java.time.format.DateTimeFormatter
 import org.leafnote.mobile.*
-import org.leafnote.mobile.data.Entry
+import org.leafnote.mobile.data.*
 import org.leafnote.mobile.ui.*
 
 @Composable
 fun Shelf(vm: NotesModel) {
-    var remove by remember { mutableStateOf<Entry?>(null) }
+    val trash = vm.trash
+    var selected by remember(vm.scope) { mutableStateOf(emptySet<Long>()) }
+    val selecting = selected.isNotEmpty()
+    var choosing by remember { mutableStateOf(false) }
+    var moving by remember { mutableStateOf<List<Long>?>(null) }
+    var purge by remember { mutableStateOf<List<Long>?>(null) }
+    var export by remember { mutableStateOf(false) }
     val importer =
-        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
-            it?.let(vm::import)
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) {
+            vm.importFiles(it)
         }
-    BackHandler(enabled = vm.searching || vm.trash) {
-        if (vm.searching) {
-            vm.searching = false
-            vm.search("")
-        } else vm.search("", false)
+    val zip =
+        rememberLauncherForActivityResult(
+            ActivityResultContracts.CreateDocument("application/zip")
+        ) {
+            it?.let(vm.exports::archive)
+        }
+    val gridState = rememberLazyStaggeredGridState()
+    val filter = listOf(vm.scope, vm.query, vm.sort.name)
+    var previous by rememberSaveable { mutableStateOf(filter) }
+    LaunchedEffect(filter) {
+        if (previous != filter) {
+            gridState.scrollToItem(0)
+            previous = filter
+        }
+    }
+    BackHandler(enabled = selecting || vm.searching || vm.scope != ALL_NOTES) {
+        when {
+            selecting -> selected = emptySet()
+            vm.searching -> {
+                vm.searching = false
+                vm.search("")
+            }
+            else -> vm.group(ALL_NOTES)
+        }
     }
     Box(Modifier.fillMaxSize()) {
         Column {
-            TitleBar("墨页") {
-                Action(
-                    if (vm.searching) Symbol.Close else Symbol.Search,
-                    if (vm.searching) "关闭搜索" else "搜索",
-                ) {
-                    vm.searching = !vm.searching
-                    if (!vm.searching) vm.search("")
-                }
-                Action(Symbol.Import, "导入笔记", !vm.opening) {
-                    importer.launch(arrayOf("text/*", "application/octet-stream"))
-                }
-                Action(Symbol.Settings, "设置") { vm.page = Page.Settings }
-            }
-            Column(Modifier.padding(horizontal = 18.dp, vertical = 6.dp)) {
-                Segments(listOf("我的笔记", "回收站"), if (vm.trash) 1 else 0) { vm.search("", it == 1) }
-                AnimatedVisibility(vm.searching) {
-                    Column(Modifier.padding(top = 12.dp)) {
-                        FilterField(vm.query, "搜索标题或正文") { vm.search(it) }
-                    }
-                }
-            }
-            if (vm.loading || vm.opening) LinearProgressIndicator(Modifier.fillMaxWidth())
-            AnimatedContent(vm.trash, Modifier.weight(1f), label = "笔记列表") { trash ->
-                if (vm.rows.isEmpty() && !vm.loading) {
-                    val filtered = vm.query.isNotBlank()
-                    EmptyState(
-                        if (trash) Symbol.Trash else Symbol.Note,
-                        if (filtered) "没有找到笔记" else if (trash) "回收站是空的" else "写下第一篇笔记",
-                        if (filtered) "试试其他关键词"
-                        else if (trash) "移到这里的笔记可以恢复" else "支持 Markdown，也可以导入本地文件。",
-                        if (filtered) "清空搜索" else if (trash) "返回笔记" else "新建笔记",
-                    ) {
-                        if (filtered) vm.search("")
-                        else if (trash) vm.search("", false) else vm.blank()
+            AnimatedContent(selecting, label = "笔记选择工具") { picking ->
+                if (picking) {
+                    TitleBar("已选 ${selected.size}", { selected = emptySet() }) {
+                        TextButton({
+                            selected =
+                                if (selected.size == vm.rows.size) emptySet()
+                                else vm.rows.map { it.id }.toSet()
+                        }) {
+                            Text(if (selected.size == vm.rows.size) "取消全选" else "全选")
+                        }
+                        Action(
+                            if (trash) Symbol.Undo else Symbol.Folder,
+                            if (trash) "恢复" else "移至分组",
+                        ) {
+                            if (trash) {
+                                vm.actions.recycle(selected.toList(), false)
+                                selected = emptySet()
+                            } else moving = selected.toList()
+                        }
+                        Action(Symbol.Trash, if (trash) "永久删除" else "移至回收站") {
+                            if (trash) purge = selected.toList()
+                            else {
+                                vm.actions.recycle(selected.toList(), true)
+                                selected = emptySet()
+                            }
+                        }
                     }
                 } else {
-                    LazyColumn(
-                        contentPadding = PaddingValues(18.dp, 8.dp, 18.dp, 100.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    Column {
+                        ShelfHeading(
+                            vm,
+                            { choosing = true },
+                            {
+                                importer.launch(
+                                    arrayOf(
+                                        "text/*",
+                                        "application/octet-stream",
+                                        "application/markdown",
+                                    )
+                                )
+                            },
+                            { export = true },
+                        )
+                        Row(
+                            Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            LibrarySearch(
+                                "搜索标题或正文",
+                                vm.query,
+                                vm::search,
+                                vm.searching,
+                                { vm.searching = it },
+                                Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Secondary("${vm.rows.size} 篇笔记", Modifier.weight(1f))
+                if (!selecting) NoteSort(vm)
+            }
+            if (vm.loading || vm.opening || vm.exports.exportingLibrary)
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (vm.rows.isEmpty() && !vm.loading) {
+                val filtered = vm.query.isNotBlank()
+                EmptyState(
+                    if (trash) Symbol.Trash else Symbol.Note,
+                    if (filtered) "没有找到笔记" else if (trash) "回收站是空的" else "写下第一篇笔记",
+                    if (filtered) "试试其他关键词"
+                    else if (trash) "移到这里的笔记可以恢复" else "用 Markdown 记录，也可以导入本地文件。",
+                    if (filtered) "清空搜索" else if (trash) "返回笔记" else "新建笔记",
+                ) {
+                    if (filtered) vm.search("") else if (trash) vm.group(ALL_NOTES) else vm.blank()
+                }
+            } else {
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                    val columns =
+                        when {
+                            !vm.grid || maxWidth < 310.dp -> 1
+                            maxWidth >= 700.dp -> 4
+                            maxWidth >= 540.dp -> 3
+                            else -> 2
+                        }
+                    LazyVerticalStaggeredGrid(
+                        columns = StaggeredGridCells.Fixed(columns),
+                        state = gridState,
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 100.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalItemSpacing = 10.dp,
                     ) {
-                        items(vm.rows, key = { it.id }) { entry ->
-                            NoteRow(
-                                entry,
+                        items(vm.rows, key = { it.id }) { note ->
+                            val checked = note.id in selected
+                            NoteCard(
+                                note,
+                                columns > 1,
                                 trash,
-                                { vm.edit(entry) },
-                                { vm.pin(entry) },
-                                { vm.move(entry) },
-                                { remove = entry },
-                                Modifier.animateItem(),
+                                selecting,
+                                checked,
+                                open = { vm.edit(note) },
+                                select = {
+                                    selected =
+                                        if (checked) selected - note.id else selected + note.id
+                                },
+                                pin = { vm.actions.pin(note) },
+                                duplicate = { vm.actions.duplicate(note) },
+                                relocate = { moving = listOf(note.id) },
+                                recycle = { vm.actions.recycle(listOf(note.id), !trash) },
+                                purge = { purge = listOf(note.id) },
+                                modifier = Modifier.animateItem(),
                             )
                         }
                     }
                 }
             }
         }
-        if (!vm.trash && vm.rows.isNotEmpty()) {
-            ExtendedFloatingActionButton(
-                onClick = vm::blank,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
+        androidx.compose.animation.AnimatedVisibility(
+            !trash && !selecting && vm.rows.isNotEmpty(),
+            Modifier.align(Alignment.BottomEnd).padding(20.dp),
+            enter = scaleIn() + fadeIn(),
+            exit = scaleOut() + fadeOut(),
+        ) {
+            FloatingActionButton(
+                vm::blank,
+                Modifier.size(62.dp).semantics { contentDescription = "新建笔记" },
+                shape = CircleShape,
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
-                icon = { Mark(Symbol.Add) },
-                text = { Text("新建") },
-            )
+            ) {
+                Mark(Symbol.Add, size = 30)
+            }
         }
     }
-    remove?.let { entry ->
+    if (choosing || moving != null)
+        GroupPicker(vm, moving) {
+            choosing = false
+            moving = null
+            selected = emptySet()
+        }
+    purge?.let { ids ->
         AlertDialog(
-            onDismissRequest = { remove = null },
-            title = { Text("永久删除笔记？") },
-            text = { Text("「" + entry.title + "」删除后无法恢复。") },
+            onDismissRequest = { purge = null },
+            title = { Text("永久删除 ${ids.size} 篇笔记？") },
+            text = { Text("永久删除后无法恢复。") },
             confirmButton = {
                 TextButton({
-                    vm.delete(entry)
-                    remove = null
+                    vm.actions.delete(ids)
+                    purge = null
+                    selected = emptySet()
                 }) {
-                    Text("永久删除")
+                    Text("永久删除", color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = { TextButton({ remove = null }) { Text("取消") } },
+            dismissButton = { TextButton({ purge = null }) { Text("取消") } },
         )
     }
-}
-
-@Composable
-private fun NoteRow(
-    e: Entry,
-    trash: Boolean,
-    open: () -> Unit,
-    pin: () -> Unit,
-    move: () -> Unit,
-    delete: () -> Unit,
-    modifier: Modifier,
-) {
-    val colors = MaterialTheme.colorScheme
-    var menu by remember { mutableStateOf(false) }
-    val timestamp =
-        remember(e.modified) {
-            val local = Instant.ofEpochMilli(e.modified).atZone(ZoneId.systemDefault())
-            local.format(
-                DateTimeFormatter.ofPattern(
-                    if (local.toLocalDate() == LocalDate.now()) "HH:mm" else "yyyy/MM/dd"
-                )
-            )
-        }
-    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
-        Row(
-            Modifier.clickable(enabled = !trash, onClick = open)
-                .padding(start = 16.dp, top = 13.dp, bottom = 13.dp, end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    if (e.pinned) Mark(Symbol.Pin, colors.primary, 16)
-                    Text(
-                        e.title,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        fontWeight = FontWeight.SemiBold,
-                    )
+    if (export)
+        AlertDialog(
+            onDismissRequest = { export = false },
+            title = { Text("导出笔记库") },
+            text = { Text("所有分组的笔记将保存为 ZIP 内的 Markdown 文件，附带分组和置顶信息。回收站内容不导出。解压后可以在电脑上打开笔记文件夹。") },
+            confirmButton = {
+                TextButton({
+                    export = false
+                    zip.launch("墨页笔记.zip")
+                }) {
+                    Text("选择位置")
                 }
-                if (e.snippet.isNotBlank())
-                    Text(
-                        e.snippet,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                Text(
-                    timestamp,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.onSurfaceVariant,
-                )
-            }
-            Box {
-                Action(Symbol.More, "笔记操作") { menu = true }
-                DropdownMenu(menu, { menu = false }) {
-                    if (!trash)
-                        DropdownMenuItem(
-                            { Text(if (e.pinned) "取消置顶" else "置顶") },
-                            {
-                                menu = false
-                                pin()
-                            },
-                        )
-                    DropdownMenuItem(
-                        { Text(if (trash) "恢复" else "移至回收站") },
-                        {
-                            menu = false
-                            move()
-                        },
-                    )
-                    if (trash)
-                        DropdownMenuItem(
-                            { Text("永久删除", color = colors.error) },
-                            {
-                                menu = false
-                                delete()
-                            },
-                        )
-                }
-            }
-        }
-    }
+            },
+            dismissButton = { TextButton({ export = false }) { Text("取消") } },
+        )
 }

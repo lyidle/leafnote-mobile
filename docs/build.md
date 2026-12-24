@@ -1,6 +1,6 @@
 # 墨页手机端构建与验证
 
-[使用指南](guide.md) · [插件开发](plugins.md) · [代码许可](../LICENSE) · [第三方声明](../THIRD-PARTY.txt) · [桌面仓库](https://github.com/lyidle/leafnote-desktop)
+[使用指南](guide.md) · [资料格式与校验](library.md) · [插件开发](plugins.md) · [代码许可](../LICENSE) · [第三方声明](../THIRD-PARTY.txt) · [桌面仓库](https://github.com/lyidle/leafnote-desktop)
 
 这是独立的 `leafnote-mobile` 工程。Android、iOS 和鸿蒙手机共用 Kotlin 业务规则。每个平台使用自己的界面、文件选择器与本地存储。应用标识为 `org.leafnote.mobile`。
 
@@ -30,7 +30,7 @@ node scripts/dev/test.mjs
 | --- | --- |
 | `android-build` | 只编译 .dev 调试包。 |
 | `android-dev` | 编译并安装到 `ANDROID_SERIAL` 明确指定的设备，启动开发版。 |
-| `check` | 检查源码地图和插件目录，运行共享层、Android 单测和调试版、正式版 Lint。 |
+| `check` | 检查源码地图、插件目录和资料导出格式，运行共享层、Android 单测和调试版、正式版 Lint。 |
 | `android-qa` | 编译开发版，创建临时 AVD 验收。 |
 | `android-signed-qa` | 先验签，再将 `dist/` 下的正式 APK 安装到全新模拟器。 |
 | `release` | 编译经过 R8 和资源收缩的未签名 APK。 |
@@ -47,7 +47,7 @@ node scripts/dev/test.mjs
 
 Android 在后台解码，只加载当前需要的字库。API 29 及以上直接交给内存字体接口，API 26–28 用打开后立即取消目录项的临时文件描述符。iOS 通过 Compression 和 Core Text 在进程内注册。设备上无需额外安装字体。
 
-本轮用 `android-signed-qa` 在独立的 Android 8.0 和 16 x86_64 模拟器上验证了正式 APK 的横竖屏、选中状态、字体切换和冷启动恢复。Android 16 上以前台列表静置约 15 秒采样，PSS 为 49,300 KiB，未新增绘制帧。该样本仅反映当前模拟器和演示数据，导入、编辑和滚动时的资源开销会不同。
+本轮用 `android-signed-qa` 在独立的 Android 8.0 和 16 x86_64 模拟器上验证了正式 APK 的横竖屏、选中状态、字体切换和冷启动恢复。Android 16 另测了 320 dp 宽度下 125% 和 180% 字号的设置及许可页面。以前台列表静置约 15 秒采样，PSS 为 50,883 KiB，单核 CPU 采样值为 0%，未新增绘制帧。该样本仅反映当前模拟器和演示数据，导入、编辑和滚动时的资源开销会不同。
 
 ## Android 发布签名
 
@@ -71,6 +71,7 @@ node scripts/dev.mjs android-signed-qa
 
 ```sh
 node scripts/check/plugins.mjs
+node scripts/check/library.mjs --self-test
 ./gradlew :shared:jvmTest :androidApp:testDebugUnitTest
 ./gradlew :androidApp:lintDebug :androidApp:lintRelease
 ./gradlew :androidApp:assembleDebug :androidApp:assembleRelease
@@ -79,7 +80,7 @@ node scripts/check/plugins.mjs
 - Android 最低 API 26。调试版可用 `./gradlew :androidApp:installDebug` 安装到专用测试设备。
 - 发布包位于 `androidApp/build/outputs/apk/release/androidApp-release-unsigned.apk`。构建使用 R8、资源收缩和库语言过滤。原生库随通用 APK 压缩，安装时只提取当前 ABI。
 - 本仓正式包使用上面的发布签名流程。独立发行时使用自己的证书，随后运行 `apksigner verify --verbose`。不要将密钥、密码、签名参数或设备数据提交到仓库。
-- [共享测试](../shared/src/commonTest/kotlin)覆盖内容规则、订阅状态和异常输入。[Android 测试](../androidApp/src/test/kotlin)覆盖保存失败重试与写入中的撤销。JVM 测试也会编译鸿蒙手机使用的业务入口。
+- [共享测试](../shared/src/commonTest/kotlin)覆盖笔记分组、导出文件名、Markdown 规则与模板订阅。[Android 测试](../androidApp/src/test/kotlin)覆盖正文摘要、分段按钮宽度、保存失败重试与写入中的撤销。JVM 测试也会编译鸿蒙手机使用的业务入口。
 
 ## iOS
 

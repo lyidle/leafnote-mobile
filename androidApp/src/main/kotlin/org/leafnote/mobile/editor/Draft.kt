@@ -9,12 +9,15 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.leafnote.mobile.core.NoteFiles
 
-class Draft(val id: Long, raw: String) {
+class Draft(val id: Long?, raw: String, val newGroup: String? = null) {
+    // Keep a new, untouched editor local. A first successful write establishes its row exactly
+    // once.
+    private var row = id
     val state = TextFieldState(NoteFiles.editable(raw), TextRange(0))
     var saved = raw
         private set
 
-    var status by mutableStateOf("已保存")
+    var status by mutableStateOf(if (id == null) "新笔记" else "已保存")
         private set
 
     fun text() = state.text.toString()
@@ -39,7 +42,7 @@ class Draft(val id: Long, raw: String) {
             }
     }
 
-    suspend fun persist(writes: Mutex, write: (Long, String) -> Unit): Boolean =
+    suspend fun persist(writes: Mutex, write: (Long?, String) -> Long): Boolean =
         withContext(NonCancellable) {
             writes.withLock {
                 val snapshot = text()
@@ -48,10 +51,16 @@ class Draft(val id: Long, raw: String) {
                     saved =
                         withContext(Dispatchers.IO) {
                             val raw = NoteFiles.merge(previous, snapshot)
-                            if (raw != previous) write(id, raw)
+                            if (raw != previous && (row != null || raw.isNotBlank()))
+                                row = write(row, raw)
                             raw
                         }
-                    status = if (text() == snapshot) "已保存" else "编辑中"
+                    status =
+                        when {
+                            text() != snapshot -> "编辑中"
+                            row == null -> "新笔记"
+                            else -> "已保存"
+                        }
                     true
                 } catch (_: Exception) {
                     status = "保存失败"

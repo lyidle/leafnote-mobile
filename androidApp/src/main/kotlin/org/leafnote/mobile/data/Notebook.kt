@@ -6,15 +6,10 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import org.leafnote.mobile.core.NoteFiles
 
-data class Entry(
-    val id: Long,
-    val title: String,
-    val snippet: String,
-    val modified: Long,
-    val pinned: Boolean,
-)
+class Notebook(context: Context, databaseName: String = "notes.db") :
+    SQLiteOpenHelper(context, databaseName, null, 2) {
+    override fun onConfigure(db: SQLiteDatabase) = db.setForeignKeyConstraintsEnabled(true)
 
-class Notebook(context: Context) : SQLiteOpenHelper(context, "notes.db", null, 1) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             """CREATE TABLE notes (
@@ -23,48 +18,34 @@ class Notebook(context: Context) : SQLiteOpenHelper(context, "notes.db", null, 1
         )"""
         )
         db.execSQL("CREATE INDEX shelf ON notes(deleted,pinned DESC,modified DESC)")
+        createShelf(db)
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = error("笔记库版本不匹配")
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = createShelf(db)
 
-    fun list(trash: Boolean, filter: String): List<Entry> {
-        val query = filter.trim().take(160)
-        val condition = if (query.isBlank()) "" else " AND instr(lower(body),lower(?)) > 0"
-        val args = mutableListOf(if (trash) "1" else "0")
-        if (query.isNotBlank()) args.add(query)
-        return readableDatabase
-            .rawQuery(
-                "SELECT id,title,substr(body,1,128),modified,pinned FROM notes WHERE deleted=?$condition " +
-                    "ORDER BY pinned DESC,modified DESC,id DESC",
-                args.toTypedArray(),
+    private fun createShelf(db: SQLiteDatabase) =
+        with(db) {
+            execSQL(
+                "CREATE TABLE groups_local(uid TEXT PRIMARY KEY NOT NULL, name TEXT UNIQUE COLLATE NOCASE NOT NULL)"
             )
-            .use { rows ->
-                buildList {
-                    while (rows.moveToNext()) {
-                        val title = rows.getString(1)
-                        val snippet = noteSummary(rows.getString(2), title)
-                        add(
-                            Entry(
-                                rows.getLong(0),
-                                title,
-                                snippet,
-                                rows.getLong(3),
-                                rows.getInt(4) == 1,
-                            )
-                        )
-                    }
-                }
-            }
-    }
+            execSQL(
+                "ALTER TABLE notes ADD COLUMN group_id TEXT REFERENCES groups_local(uid) ON DELETE SET NULL"
+            )
+            execSQL("CREATE INDEX by_group ON notes(group_id,deleted,pinned DESC,modified DESC)")
+            ChangeIndex.install(this, "notes")
+            ChangeIndex.track(this, "notes", "note")
+            ChangeIndex.track(this, "groups_local", "folder")
+        }
 
-    fun read(id: Long): String {
+    fun read(id: Long): String = readBody(readableDatabase, id)
+
+    private fun readBody(db: SQLiteDatabase, id: Long): String {
         // Keep every cursor row well below the Android cursor window size.
         val data = StringBuilder()
         var at = 1L
         while (true) {
             val piece =
-                readableDatabase
-                    .compileStatement(
+                db.compileStatement(
                         "SELECT substr(body,?,65536) FROM notes WHERE id=? AND deleted=0"
                     )
                     .use {
@@ -88,7 +69,15 @@ class Notebook(context: Context) : SQLiteOpenHelper(context, "notes.db", null, 1
         }
     }
 
-    fun create(body: String): Long = writableDatabase.insertOrThrow("notes", null, values(body))
+    fun create(body: String, group: String?): Long =
+        writableDatabase.insertOrThrow(
+            "notes",
+            null,
+            values(body).apply {
+                put("uid", newIdentity())
+                put("group_id", group)
+            },
+        )
 
     fun write(id: Long, body: String) {
         check(
@@ -101,16 +90,24 @@ class Notebook(context: Context) : SQLiteOpenHelper(context, "notes.db", null, 1
         )
     }
 
-    fun pin(e: Entry) = mark(e, "pinned", !e.pinned)
-
-    fun trash(e: Entry, deleted: Boolean) = mark(e, "deleted", deleted)
-
-    private fun mark(e: Entry, field: String, enabled: Boolean) {
-        val values = ContentValues().apply { put(field, if (enabled) 1 else 0) }
-        check(writableDatabase.update("notes", values, "id=?", arrayOf(e.id.toString())) == 1)
+    fun copy(id: Long, group: String?) = writableDatabase.atomic {
+        create(readBody(this, id), group)
     }
 
-    fun delete(e: Entry) {
-        check(writableDatabase.delete("notes", "id=? AND deleted=1", arrayOf(e.id.toString())) == 1)
+    fun pin(e: Entry) =
+        update(listOf(e.id), ContentValues().apply { put("pinned", if (e.pinned) 0 else 1) })
+
+    fun move(ids: Collection<Long>, group: String?) =
+        update(ids, ContentValues().apply { put("group_id", group) })
+
+    fun trash(ids: Collection<Long>, deleted: Boolean) =
+        update(ids, ContentValues().apply { put("deleted", if (deleted) 1 else 0) })
+
+    private fun update(ids: Collection<Long>, fields: ContentValues) = writableDatabase.atomic {
+        for (id in ids) check(update("notes", fields, "id=?", arrayOf(id.toString())) == 1)
+    }
+
+    fun delete(ids: Collection<Long>) = writableDatabase.atomic {
+        for (id in ids) check(delete("notes", "id=? AND deleted=1", arrayOf(id.toString())) == 1)
     }
 }

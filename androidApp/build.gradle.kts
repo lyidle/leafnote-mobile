@@ -35,9 +35,10 @@ android {
     compileSdk = 36
     defaultConfig {
         applicationId = "org.leafnote.mobile"
+        testInstrumentationRunner = "org.leafnote.mobile.data.LibraryChecks"
         minSdk = 26
         targetSdk = 36
-        versionCode = 104
+        versionCode = 105
         versionName = "0.1.0"
     }
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/appAssets"))

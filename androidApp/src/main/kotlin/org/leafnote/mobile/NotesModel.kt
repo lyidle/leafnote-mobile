@@ -1,6 +1,7 @@
 package org.leafnote.mobile
 
 import android.app.Application
+import android.content.Context
 import android.net.Uri
 import androidx.compose.runtime.*
 import androidx.lifecycle.*
@@ -8,9 +9,9 @@ import java.time.*
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import org.leafnote.mobile.core.*
 import org.leafnote.mobile.data.*
+import org.leafnote.mobile.library.NotebookActions
 
 enum class Page {
     Shelf,
@@ -30,14 +31,33 @@ class NotesModel(app: Application) : AndroidViewModel(app) {
     var draft by mutableStateOf<Draft?>(null)
         private set
 
-    var rows by mutableStateOf<List<Entry>>(emptyList())
+    private val prefs = app.getSharedPreferences("shelf", Context.MODE_PRIVATE)
+    var grid by mutableStateOf(prefs.getBoolean("grid", true))
         private set
+
+    var sort by
+        mutableStateOf(
+            NoteOrder.entries.find { it.name == prefs.getString("order", null) } ?: NoteOrder.Latest
+        )
+        private set
+
+    var shelf by mutableStateOf(ShelfData())
+        private set
+
+    var scope by mutableStateOf(ALL_NOTES)
+        private set
+
+    val rows
+        get() = shelf.rows
+
+    val trash
+        get() = scope == TRASH
+
+    private val targetGroup
+        get() = scope.takeUnless { it == ALL_NOTES || it == UNGROUPED || it == TRASH }
 
     var searching by mutableStateOf(false)
     var query by mutableStateOf("")
-        private set
-
-    var trash by mutableStateOf(false)
         private set
 
     var loading by mutableStateOf(true)
@@ -47,25 +67,54 @@ class NotesModel(app: Application) : AndroidViewModel(app) {
         private set
 
     var message by mutableStateOf<String?>(null)
-    var exporting: String? = null
+
+    internal val exports = NoteExports(db, resolver, viewModelScope) { message = it }
+    internal val actions =
+        NotebookActions(
+            db,
+            writes,
+            viewModelScope,
+            selected = { scope },
+            refresh = { next -> if (next != null) group(next) else search(query) },
+            notice = { message = it },
+        )
 
     init {
+        // Close after pending I/O (including a non-cancellable draft commit) has finished.
+        viewModelScope.coroutineContext.job.invokeOnCompletion { db.close() }
         search("")
     }
 
-    fun search(q: String, deleted: Boolean = trash) {
-        val changed = query != q
-        query = q
-        if (trash != deleted) {
-            rows = emptyList()
-            loading = true
-        }
-        trash = deleted
+    fun changeView() {
+        grid = !grid
+        prefs.edit().putBoolean("grid", grid).apply()
+    }
+
+    fun order(value: NoteOrder) {
+        sort = value
+        prefs.edit().putString("order", value.name).apply()
+        search(query)
+    }
+
+    fun group(value: String) {
+        searching = false
+        scope = value
+        shelf = shelf.copy(rows = emptyList())
+        loading = true
+        search("")
+    }
+
+    fun search(q: String) {
+        val term = q.take(160)
+        val changed = query != term
+        query = term
+        val folder = scope
+        val order = sort
         filterJob?.cancel()
         filterJob = viewModelScope.launch {
-            if (changed) delay(150)
+            if (changed && term.isNotBlank()) delay(150)
             try {
-                rows = withContext(Dispatchers.IO) { db.list(deleted, q) }
+                shelf = withContext(Dispatchers.IO) { db.shelf(folder, term, order) }
                 loading = false
             } catch (e: CancellationException) {
                 throw e
@@ -76,7 +125,10 @@ class NotesModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun blank() = create("")
+    fun blank() {
+        val folder = targetGroup
+        openDocument { Draft(null, "", folder) }
+    }
 
     fun from(plugin: Plugin) {
         val now = LocalDateTime.now()
@@ -89,11 +141,40 @@ class NotesModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
-    private fun create(body: String) = openDocument { Draft(db.create(body), body) }
+    private fun create(body: String) {
+        val folder = targetGroup
+        openDocument { Draft(db.create(body, folder), body) }
+    }
 
-    fun import(uri: Uri) = openDocument {
-        val body = resolver.readTextFile(uri, NOTE_LIMIT)
-        Draft(db.create(body), body)
+    fun importFiles(uris: List<Uri>) {
+        if (uris.isEmpty() || opening) return
+        val folder = targetGroup
+        val files = uris.distinct()
+        if (files.size == 1) {
+            openDocument {
+                val body = resolver.readTextFile(files.first(), NOTE_LIMIT)
+                Draft(db.create(body, folder), body)
+            }
+            return
+        }
+        val initialScope = scope
+        opening = true
+        viewModelScope.launch {
+            try {
+                val summary =
+                    withContext(Dispatchers.IO) {
+                        db.importFiles(files, folder) { resolver.readTextFile(it, NOTE_LIMIT) }
+                    }
+                if (summary.added > 0 && scope == initialScope) {
+                    searching = false
+                    if (trash) scope = ALL_NOTES
+                    search("")
+                } else search(query)
+                message = summary.description()
+            } finally {
+                opening = false
+            }
+        }
     }
 
     fun edit(e: Entry) = openDocument(created = false) { Draft(e.id, db.read(e.id)) }
@@ -106,7 +187,8 @@ class NotesModel(app: Application) : AndroidViewModel(app) {
                 val note = withContext(Dispatchers.IO) { read() }
                 if (created) {
                     searching = false
-                    search("", false)
+                    if (trash) scope = ALL_NOTES
+                    search("")
                 }
                 draft = note
                 page = Page.Document
@@ -123,9 +205,17 @@ class NotesModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun persist(note: Draft): Boolean =
-        note.persist(writes, db::write).also { saved ->
-            if (!saved) message = "保存失败，请检查空间或导出副本"
-        }
+        note
+            .persist(writes) { id, raw ->
+                if (id == null) db.create(raw, note.newGroup)
+                else {
+                    db.write(id, raw)
+                    id
+                }
+            }
+            .also { saved ->
+                if (!saved) message = "保存失败，请检查空间或导出副本"
+            }
 
     fun flush(leave: Boolean = false) {
         val note = draft ?: return
@@ -136,44 +226,6 @@ class NotesModel(app: Application) : AndroidViewModel(app) {
                 draft = null
                 page = Page.Shelf
                 search(query)
-            }
-        }
-    }
-
-    fun export(uri: Uri) {
-        val raw = exporting ?: return
-        exporting = null
-        viewModelScope.launch {
-            message =
-                try {
-                    withContext(Dispatchers.IO) {
-                        requireNotNull(resolver.openOutputStream(uri, "wt")).use {
-                            it.write(raw.encodeToByteArray())
-                        }
-                    }
-                    "已导出 Markdown"
-                } catch (_: Exception) {
-                    "无法导出，请检查目标位置"
-                }
-        }
-    }
-
-    fun pin(e: Entry) = modify { db.pin(e) }
-
-    fun move(e: Entry) {
-        val remove = !trash
-        modify { db.trash(e, remove) }
-    }
-
-    fun delete(e: Entry) = modify { db.delete(e) }
-
-    private fun modify(change: () -> Unit) {
-        viewModelScope.launch {
-            try {
-                writes.withLock { withContext(Dispatchers.IO) { change() } }
-                search(query)
-            } catch (_: Exception) {
-                message = "无法更改这篇笔记"
             }
         }
     }

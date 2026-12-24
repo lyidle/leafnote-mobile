@@ -6,21 +6,23 @@
 
 | 模块 | 职责 | 文件数 |
 | --- | --- | ---: |
-| [共享业务](#共享业务) | 文件编解码、Markdown 分段、日期模板、插件订阅与更新 | 5 |
-| [测试](#测试) | 共享层与桥接契约、Android 本地逻辑、Swift 存储回归 | 6 |
-| [安卓应用](#安卓应用) | Compose 界面、草稿、自动保存、预览和文件权限 | 21 |
-| [苹果应用](#苹果应用) | SwiftUI 界面、本地存储、文件处理和系统集成 | 18 |
-| [鸿蒙应用](#鸿蒙应用) | ArkUI 界面、生命周期、系统服务和原生接口 | 23 |
+| [共享业务](#共享业务) | 文件命名、Markdown 分段和查找、日期模板、插件订阅与更新 | 7 |
+| [测试](#测试) | 共享层与桥接、Android 单元测试和模拟器数据库回归、Swift 存储回归 | 10 |
+| [安卓应用](#安卓应用) | 分组与回收站、编辑与查找、预览、自动保存、变更记录和笔记库导出 | 35 |
+| [苹果应用](#苹果应用) | SwiftUI 界面、本地存储、文件处理和系统集成 | 23 |
+| [鸿蒙应用](#鸿蒙应用) | ArkUI 界面、生命周期、系统服务和原生接口 | 29 |
 | [鸿蒙共享层](#鸿蒙共享层) | Kotlin/Native 静态库、业务入口、ArkTS 桥接协议 | 4 |
 | [插件与语言](#插件与语言) | 离线插件目录与开发菜单文案，手机界面使用简体中文 | 2 |
-| [开发与分发](#开发与分发) | 构建入口、开发菜单、隔离验收和签名验证 | 24 |
+| [开发与分发](#开发与分发) | 构建入口、开发菜单、隔离验收和签名验证 | 25 |
 | [离线字体](#离线字体) | 霞鹜文楷与 Mochi Mono 完整字库、原始许可及校验 | 4 |
 
 ## 共享业务
 
-文件编解码、Markdown 分段、日期模板、插件订阅与更新
+文件命名、Markdown 分段和查找、日期模板、插件订阅与更新
 
+- [shared/src/commonMain/kotlin/org/leafnote/mobile/core/library/CollectionRules.kt](../shared/src/commonMain/kotlin/org/leafnote/mobile/core/library/CollectionRules.kt)
 - [shared/src/commonMain/kotlin/org/leafnote/mobile/core/markdown/Markdown.kt](../shared/src/commonMain/kotlin/org/leafnote/mobile/core/markdown/Markdown.kt)
+- [shared/src/commonMain/kotlin/org/leafnote/mobile/core/notes/Find.kt](../shared/src/commonMain/kotlin/org/leafnote/mobile/core/notes/Find.kt)
 - [shared/src/commonMain/kotlin/org/leafnote/mobile/core/notes/NoteFiles.kt](../shared/src/commonMain/kotlin/org/leafnote/mobile/core/notes/NoteFiles.kt)
 - [shared/src/commonMain/kotlin/org/leafnote/mobile/core/plugins/Actions.kt](../shared/src/commonMain/kotlin/org/leafnote/mobile/core/plugins/Actions.kt)
 - [shared/src/commonMain/kotlin/org/leafnote/mobile/core/plugins/Catalog.kt](../shared/src/commonMain/kotlin/org/leafnote/mobile/core/plugins/Catalog.kt)
@@ -28,38 +30,56 @@
 
 ## 测试
 
-共享层与桥接契约、Android 本地逻辑、Swift 存储回归
+共享层与桥接、Android 单元测试和模拟器数据库回归、Swift 存储回归
 
+- [androidApp/src/androidTest/kotlin/org/leafnote/mobile/data/LibraryChecks.kt](../androidApp/src/androidTest/kotlin/org/leafnote/mobile/data/LibraryChecks.kt)
 - [androidApp/src/test/kotlin/org/leafnote/mobile/data/NoteSummaryTest.kt](../androidApp/src/test/kotlin/org/leafnote/mobile/data/NoteSummaryTest.kt)
 - [androidApp/src/test/kotlin/org/leafnote/mobile/editor/DraftTest.kt](../androidApp/src/test/kotlin/org/leafnote/mobile/editor/DraftTest.kt)
+- [androidApp/src/test/kotlin/org/leafnote/mobile/ui/SegmentsTest.kt](../androidApp/src/test/kotlin/org/leafnote/mobile/ui/SegmentsTest.kt)
 - [ios/Tests/StorageCheck.swift](../ios/Tests/StorageCheck.swift)
+- [shared/src/commonTest/kotlin/org/leafnote/mobile/core/CollectionRulesTest.kt](../shared/src/commonTest/kotlin/org/leafnote/mobile/core/CollectionRulesTest.kt)
 - [shared/src/commonTest/kotlin/org/leafnote/mobile/core/NotesTest.kt](../shared/src/commonTest/kotlin/org/leafnote/mobile/core/NotesTest.kt)
 - [shared/src/commonTest/kotlin/org/leafnote/mobile/core/PluginCenterTest.kt](../shared/src/commonTest/kotlin/org/leafnote/mobile/core/PluginCenterTest.kt)
+- [shared/src/commonTest/kotlin/org/leafnote/mobile/core/notes/FindTest.kt](../shared/src/commonTest/kotlin/org/leafnote/mobile/core/notes/FindTest.kt)
 - [shared/src/jvmTest/kotlin/org/leafnote/mobile/bridge/PortalTest.kt](../shared/src/jvmTest/kotlin/org/leafnote/mobile/bridge/PortalTest.kt)
 
 ## 安卓应用
 
-Compose 界面、草稿、自动保存、预览和文件权限
+分组与回收站、编辑与查找、预览、自动保存、变更记录和笔记库导出
 
 - [androidApp/build.gradle.kts](../androidApp/build.gradle.kts)
 - [androidApp/src/main/AndroidManifest.xml](../androidApp/src/main/AndroidManifest.xml)
 - [androidApp/src/main/kotlin/org/leafnote/mobile/MainActivity.kt](../androidApp/src/main/kotlin/org/leafnote/mobile/MainActivity.kt)
 - [androidApp/src/main/kotlin/org/leafnote/mobile/NotesModel.kt](../androidApp/src/main/kotlin/org/leafnote/mobile/NotesModel.kt)
+- [androidApp/src/main/kotlin/org/leafnote/mobile/data/BatchImport.kt](../androidApp/src/main/kotlin/org/leafnote/mobile/data/BatchImport.kt)
+- [androidApp/src/main/kotlin/org/leafnote/mobile/data/ChangeIndex.kt](../androidApp/src/main/kotlin/org/leafnote/mobile/data/ChangeIndex.kt)
+- [androidApp/src/main/kotlin/org/leafnote/mobile/data/ExportLibrary.kt](../androidApp/src/main/kotlin/org/leafnote/mobile/data/ExportLibrary.kt)
+- [androidApp/src/main/kotlin/org/leafnote/mobile/data/LibraryArchive.kt](../androidApp/src/main/kotlin/org/leafnote/mobile/data/LibraryArchive.kt)
+- [androidApp/src/main/kotlin/org/leafnote/mobile/data/NoteExports.kt](../androidApp/src/main/kotlin/org/leafnote/mobile/data/NoteExports.kt)
 - [androidApp/src/main/kotlin/org/leafnote/mobile/data/NoteSummary.kt](../androidApp/src/main/kotlin/org/leafnote/mobile/data/NoteSummary.kt)
 - [androidApp/src/main/kotlin/org/leafnote/mobile/data/Notebook.kt](../androidApp/src/main/kotlin/org/leafnote/mobile/data/Notebook.kt)
+- [androidApp/src/main/kotlin/org/leafnote/mobile/data/ShelfQuery.kt](../androidApp/src/main/kotlin/org/leafnote/mobile/data/ShelfQuery.kt)
 - [androidApp/src/main/kotlin/org/leafnote/mobile/data/TextFiles.kt](../androidApp/src/main/kotlin/org/leafnote/mobile/data/TextFiles.kt)
 - [androidApp/src/main/kotlin/org/leafnote/mobile/editor/Document.kt](../androidApp/src/main/kotlin/org/leafnote/mobile/editor/Document.kt)
 - [androidApp/src/main/kotlin/org/leafnote/mobile/editor/Draft.kt](../androidApp/src/main/kotlin/org/leafnote/mobile/editor/Draft.kt)
+- [androidApp/src/main/kotlin/org/leafnote/mobile/editor/FindInNote.kt](../androidApp/src/main/kotlin/org/leafnote/mobile/editor/FindInNote.kt)
+- [androidApp/src/main/kotlin/org/leafnote/mobile/editor/FormatBar.kt](../androidApp/src/main/kotlin/org/leafnote/mobile/editor/FormatBar.kt)
 - [androidApp/src/main/kotlin/org/leafnote/mobile/editor/Preview.kt](../androidApp/src/main/kotlin/org/leafnote/mobile/editor/Preview.kt)
+- [androidApp/src/main/kotlin/org/leafnote/mobile/library/NoteCard.kt](../androidApp/src/main/kotlin/org/leafnote/mobile/library/NoteCard.kt)
+- [androidApp/src/main/kotlin/org/leafnote/mobile/library/NoteGroups.kt](../androidApp/src/main/kotlin/org/leafnote/mobile/library/NoteGroups.kt)
+- [androidApp/src/main/kotlin/org/leafnote/mobile/library/NotebookActions.kt](../androidApp/src/main/kotlin/org/leafnote/mobile/library/NotebookActions.kt)
 - [androidApp/src/main/kotlin/org/leafnote/mobile/library/Shelf.kt](../androidApp/src/main/kotlin/org/leafnote/mobile/library/Shelf.kt)
+- [androidApp/src/main/kotlin/org/leafnote/mobile/library/ShelfHeading.kt](../androidApp/src/main/kotlin/org/leafnote/mobile/library/ShelfHeading.kt)
 - [androidApp/src/main/kotlin/org/leafnote/mobile/plugins/PluginPage.kt](../androidApp/src/main/kotlin/org/leafnote/mobile/plugins/PluginPage.kt)
 - [androidApp/src/main/kotlin/org/leafnote/mobile/plugins/Plugins.kt](../androidApp/src/main/kotlin/org/leafnote/mobile/plugins/Plugins.kt)
 - [androidApp/src/main/kotlin/org/leafnote/mobile/ui/Controls.kt](../androidApp/src/main/kotlin/org/leafnote/mobile/ui/Controls.kt)
 - [androidApp/src/main/kotlin/org/leafnote/mobile/ui/EmptyState.kt](../androidApp/src/main/kotlin/org/leafnote/mobile/ui/EmptyState.kt)
 - [androidApp/src/main/kotlin/org/leafnote/mobile/ui/FontLoader.kt](../androidApp/src/main/kotlin/org/leafnote/mobile/ui/FontLoader.kt)
 - [androidApp/src/main/kotlin/org/leafnote/mobile/ui/FontSettings.kt](../androidApp/src/main/kotlin/org/leafnote/mobile/ui/FontSettings.kt)
+- [androidApp/src/main/kotlin/org/leafnote/mobile/ui/LibraryHeader.kt](../androidApp/src/main/kotlin/org/leafnote/mobile/ui/LibraryHeader.kt)
 - [androidApp/src/main/kotlin/org/leafnote/mobile/ui/LicensePage.kt](../androidApp/src/main/kotlin/org/leafnote/mobile/ui/LicensePage.kt)
 - [androidApp/src/main/kotlin/org/leafnote/mobile/ui/Preferences.kt](../androidApp/src/main/kotlin/org/leafnote/mobile/ui/Preferences.kt)
+- [androidApp/src/main/kotlin/org/leafnote/mobile/ui/Segments.kt](../androidApp/src/main/kotlin/org/leafnote/mobile/ui/Segments.kt)
 - [androidApp/src/main/kotlin/org/leafnote/mobile/ui/Symbols.kt](../androidApp/src/main/kotlin/org/leafnote/mobile/ui/Symbols.kt)
 - [androidApp/src/main/kotlin/org/leafnote/mobile/ui/Theme.kt](../androidApp/src/main/kotlin/org/leafnote/mobile/ui/Theme.kt)
 
@@ -75,14 +95,19 @@ SwiftUI 界面、本地存储、文件处理和系统集成
 - [ios/Sources/Design/Segments.swift](../ios/Sources/Design/Segments.swift)
 - [ios/Sources/Notes/DocumentScreen.swift](../ios/Sources/Notes/DocumentScreen.swift)
 - [ios/Sources/Notes/Draft.swift](../ios/Sources/Notes/Draft.swift)
+- [ios/Sources/Notes/Editing.swift](../ios/Sources/Notes/Editing.swift)
+- [ios/Sources/Notes/GroupPanel.swift](../ios/Sources/Notes/GroupPanel.swift)
 - [ios/Sources/Notes/MarkdownPreview.swift](../ios/Sources/Notes/MarkdownPreview.swift)
+- [ios/Sources/Notes/NoteEditor.swift](../ios/Sources/Notes/NoteEditor.swift)
 - [ios/Sources/Notes/Notebook.swift](../ios/Sources/Notes/Notebook.swift)
+- [ios/Sources/Notes/SelectionBar.swift](../ios/Sources/Notes/SelectionBar.swift)
 - [ios/Sources/Notes/Shelf.swift](../ios/Sources/Notes/Shelf.swift)
 - [ios/Sources/Plugins/CatalogNetwork.swift](../ios/Sources/Plugins/CatalogNetwork.swift)
 - [ios/Sources/Plugins/PluginCard.swift](../ios/Sources/Plugins/PluginCard.swift)
 - [ios/Sources/Plugins/PluginScreen.swift](../ios/Sources/Plugins/PluginScreen.swift)
 - [ios/Sources/Plugins/PluginStore.swift](../ios/Sources/Plugins/PluginStore.swift)
 - [ios/Sources/Storage/Files.swift](../ios/Sources/Storage/Files.swift)
+- [ios/Sources/Storage/Groups.swift](../ios/Sources/Storage/Groups.swift)
 - [ios/Sources/Storage/NoteTable.swift](../ios/Sources/Storage/NoteTable.swift)
 - [ios/project.yml](../ios/project.yml)
 
@@ -103,8 +128,14 @@ ArkUI 界面、生命周期、系统服务和原生接口
 - [harmony/entry/src/main/ets/common/Preferences.ets](../harmony/entry/src/main/ets/common/Preferences.ets)
 - [harmony/entry/src/main/ets/common/Rows.ets](../harmony/entry/src/main/ets/common/Rows.ets)
 - [harmony/entry/src/main/ets/entryability/EntryAbility.ets](../harmony/entry/src/main/ets/entryability/EntryAbility.ets)
+- [harmony/entry/src/main/ets/notes/Editing.ets](../harmony/entry/src/main/ets/notes/Editing.ets)
+- [harmony/entry/src/main/ets/notes/Find.ets](../harmony/entry/src/main/ets/notes/Find.ets)
+- [harmony/entry/src/main/ets/notes/GroupPanel.ets](../harmony/entry/src/main/ets/notes/GroupPanel.ets)
+- [harmony/entry/src/main/ets/notes/LibraryIndex.ets](../harmony/entry/src/main/ets/notes/LibraryIndex.ets)
+- [harmony/entry/src/main/ets/notes/NoteCard.ets](../harmony/entry/src/main/ets/notes/NoteCard.ets)
 - [harmony/entry/src/main/ets/notes/Notebook.ets](../harmony/entry/src/main/ets/notes/Notebook.ets)
 - [harmony/entry/src/main/ets/notes/Preview.ets](../harmony/entry/src/main/ets/notes/Preview.ets)
+- [harmony/entry/src/main/ets/notes/SelectionBar.ets](../harmony/entry/src/main/ets/notes/SelectionBar.ets)
 - [harmony/entry/src/main/ets/pages/Editor.ets](../harmony/entry/src/main/ets/pages/Editor.ets)
 - [harmony/entry/src/main/ets/pages/Index.ets](../harmony/entry/src/main/ets/pages/Index.ets)
 - [harmony/entry/src/main/ets/pages/License.ets](../harmony/entry/src/main/ets/pages/License.ets)
@@ -138,6 +169,7 @@ Kotlin/Native 静态库、业务入口、ArkTS 桥接协议
 - [gradle/wrapper/gradle-wrapper.properties](../gradle/wrapper/gradle-wrapper.properties)
 - [harmony/build.sh](../harmony/build.sh)
 - [harmony/prepare-brotli.mjs](../harmony/prepare-brotli.mjs)
+- [scripts/check/library.mjs](../scripts/check/library.mjs)
 - [scripts/check/plugins.mjs](../scripts/check/plugins.mjs)
 - [scripts/dev.mjs](../scripts/dev.mjs)
 - [scripts/dev.ps1](../scripts/dev.ps1)

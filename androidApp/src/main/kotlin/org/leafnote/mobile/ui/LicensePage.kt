@@ -18,57 +18,59 @@ fun LicensePage(back: () -> Unit) {
     val assets = LocalContext.current.assets
     var selected by rememberSaveable { mutableIntStateOf(0) }
     var font by rememberSaveable { mutableIntStateOf(0) }
+    val file =
+        when (selected) {
+            0 -> "LICENSE"
+            1 -> "THIRD-PARTY.txt"
+            else -> if (font == 0) "OFL-LXGW.txt" else "OFL.txt"
+        }
+    val paragraphs =
+        remember(assets, file) {
+            assets
+                .open(file)
+                .bufferedReader()
+                .use { it.readText() }
+                .replace("\r\n", "\n")
+                .split("\n\n")
+        }
     Column {
         TitleBar("源代码与许可", back)
-        Column(
-            Modifier.padding(horizontal = 18.dp),
+        // Let the controls scroll with the text on short landscape screens.
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            SelectionContainer {
-                Text(
-                    "https://github.com/lyidle/leafnote-mobile",
-                    color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+            item(key = "project") {
+                SelectionContainer {
+                    Text(
+                        "https://github.com/lyidle/leafnote-mobile",
+                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
             }
-            Segments(listOf("GNU GPL v3", "第三方声明", "字体许可"), selected) { selected = it }
+            item(key = "license") {
+                Segments(listOf("GPL v3", "第三方", "字体"), selected) { selected = it }
+            }
             if (selected == 2) {
-                Segments(BundledFont.entries.map { it.title }, font) { font = it }
+                item(key = "typeface") {
+                    Segments(BundledFont.entries.map { it.title }, font) { font = it }
+                }
+                item(key = "source") {
+                    SelectionContainer {
+                        Text(
+                            if (font == 0)
+                                "霞鹜文楷 Regular · SIL OFL 1.1\nhttps://github.com/lxgw/LxgwWenKai"
+                            else
+                                "Mochi Mono Regular · SIL OFL 1.1\nhttps://github.com/Euphrosina/mochi-mono"
+                        )
+                    }
+                }
             }
-            val file = when (selected) {
-                0 -> "LICENSE"
-                1 -> "THIRD-PARTY.txt"
-                else -> if (font == 0) "OFL-LXGW.txt" else "OFL.txt"
-            }
-            key(file) {
-                val paragraphs =
-                    remember(assets, file) {
-                        assets
-                            .open(file)
-                            .bufferedReader()
-                            .use { it.readText() }
-                            .replace("\r\n", "\n")
-                            .split("\n\n")
-                    }
-                LazyColumn(
-                    contentPadding = PaddingValues(bottom = 18.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    if (selected == 2) {
-                        item {
-                            SelectionContainer {
-                                Text(
-                                    if (font == 0) "霞鹜文楷 Regular · SIL OFL 1.1\nhttps://github.com/lxgw/LxgwWenKai"
-                                    else "Mochi Mono Regular · SIL OFL 1.1\nhttps://github.com/Euphrosina/mochi-mono"
-                                )
-                            }
-                        }
-                    }
-                    items(paragraphs) { paragraph ->
-                        SelectionContainer {
-                            Text(paragraph, style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
+            items(paragraphs) { paragraph ->
+                SelectionContainer {
+                    Text(paragraph, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }

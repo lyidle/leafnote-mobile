@@ -1,12 +1,13 @@
 import { common } from '@kit.AbilityKit'
 import { Header, Segmented } from '../common/Controls'
 import { FontSettings } from '../common/FontSettings'
-import { appearance, saveAppearance } from '../common/Preferences'
+import { appearance, saveAppearance, saveOption } from '../common/Preferences'
 
 @Entry
 @Component
 struct Settings {
   @StorageProp('uiFont') uiFont: string = ''
+  @StorageProp('reduceMotion') reduce: boolean = false
   private context = this.getUIContext().getHostContext() as common.UIAbilityContext
   @State mode: number = 0
 
@@ -28,6 +29,16 @@ struct Settings {
                 saveAppearance(this.context, value)
               }
             })
+            Row() {
+              Text('减少动画').fontFamily(this.uiFont).fontSize(16).fontColor($r('app.color.ink')).layoutWeight(1)
+              Toggle({ type: ToggleType.Switch, isOn: this.reduce }).selectedColor($r('app.color.primary'))
+                .accessibilityText('减少动画').onChange((value: boolean) => {
+                  AppStorage.setOrCreate('reduceMotion', value)
+                  saveOption(this.context, 'reduceMotion', value).catch(() => {
+                    this.getUIContext().getPromptAction().showToast({ message: '动画偏好保存失败' })
+                  })
+                })
+            }.width('100%')
           }.alignItems(HorizontalAlign.Start).padding(16).backgroundColor($r('app.color.surface')).borderRadius(16)
           FontSettings()
           Row() {

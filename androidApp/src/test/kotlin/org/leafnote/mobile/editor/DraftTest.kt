@@ -22,6 +22,7 @@ class DraftTest {
             note.persist(writes) { id, raw ->
                 assertEquals(12L, id)
                 stored = raw
+                requireNotNull(id)
             }
         )
         assertEquals("\uFEFF标题\r\n", stored)
@@ -38,10 +39,11 @@ class DraftTest {
         val events = mutableListOf<String>()
         note.state.setTextAndPlaceCursorAtEnd("edited")
         val pending = async {
-            note.persist(writes) { _, raw ->
+            note.persist(writes) { id, raw ->
                 started.complete(Unit)
                 check(finish.await(8, TimeUnit.SECONDS))
                 events.add(raw)
+                requireNotNull(id)
             }
         }
         try {
@@ -50,10 +52,48 @@ class DraftTest {
         } finally {
             finish.countDown()
         }
-        assertTrue(note.persist(writes) { _, raw -> events.add(raw) })
+        assertTrue(
+            note.persist(writes) { id, raw ->
+                events.add(raw)
+                requireNotNull(id)
+            }
+        )
         assertTrue(pending.await())
         assertEquals(listOf("edited", "original"), events)
         assertEquals("original", note.saved)
         assertEquals("已保存", note.status)
+    }
+
+    @Test
+    fun newDraftOnlyAllocatesAfterWritingTextAndReusesItsId() = runBlocking {
+        val note = Draft(null, "", "group")
+        val writes = Mutex()
+        assertTrue(note.persist(writes) { _, _ -> fail("Empty drafts must not create rows") })
+        note.state.setTextAndPlaceCursorAtEnd("  ")
+        assertTrue(note.persist(writes) { _, _ -> fail("Whitespace must not create rows") })
+        note.state.setTextAndPlaceCursorAtEnd("first")
+        assertFalse(
+            note.persist(writes) { id, _ ->
+                assertNull(id)
+                error("Storage full")
+            }
+        )
+        assertTrue(
+            note.persist(writes) { id, raw ->
+                assertNull(id)
+                assertEquals("group", note.newGroup)
+                assertEquals("first", raw)
+                91L
+            }
+        )
+        note.state.setTextAndPlaceCursorAtEnd("second")
+        assertTrue(
+            note.persist(writes) { id, raw ->
+                assertEquals("second", raw)
+                assertEquals(91L, id)
+                requireNotNull(id)
+            }
+        )
+        assertTrue(note.persist(writes) { _, _ -> fail("Unchanged drafts must not write") })
     }
 }

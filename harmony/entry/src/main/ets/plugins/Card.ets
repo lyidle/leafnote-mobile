@@ -5,6 +5,7 @@ import { Action } from '../common/Controls'
 @Component
 export struct PluginCard {
   @StorageProp('uiFont') uiFont: string = ''
+  @StorageProp('reduceMotion') reduce: boolean = false
   item: Plugin = new Plugin('')
   manage: boolean = false
   change: (op: string) => void = () => {}
@@ -37,7 +38,7 @@ export struct PluginCard {
       }
       Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(8), cross: LengthMetrics.vp(6) } }) {
         Action({ text: this.preview ? '收起' : '预览', tap: () => {
-          this.getUIContext().animateTo({ duration: 160 }, () => this.preview = !this.preview)
+          this.getUIContext().animateTo({ duration: this.reduce ? 0 : 160 }, () => this.preview = !this.preview)
         } })
         if (this.item.conflict) {
           Action({ text: '查看旧版', tap: () => this.change('manage') })

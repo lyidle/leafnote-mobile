@@ -7,7 +7,7 @@ export const WENKAI = 'LXGW WenKai'
 export const MOCHI = 'Mochi Mono'
 const loaded = new Set<string>()
 
-// Only load the faces actually requested by the interface or lyrics.
+// Only load the faces actually requested by the interface.
 async function loadFont(ctx: common.UIAbilityContext, family: string): Promise<void> {
   if (loaded.has(family)) {
     return

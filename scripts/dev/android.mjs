@@ -48,6 +48,13 @@ export async function accept(env, signed) {
         const apk = signed ? signedFile : debugFile
         const result = device(['install', apk], { timeout: 90000 })
         if (!result.includes('Success')) throw new Error(result)
+        if (!signed) {
+            const tests = device(['install', 'androidApp/build/outputs/apk/androidTest/debug/androidApp-debug-androidTest.apk'], { timeout: 90000 })
+            if (!tests.includes('Success')) throw new Error(tests)
+            const report = shell('am', 'instrument', '-w', debug + '.test/' + base + '.data.LibraryChecks')
+            if (!report.includes('library_checks=passed') || !report.includes('INSTRUMENTATION_CODE: -1')) throw new Error(report)
+            console.log('本地库与导出检查通过')
+        }
         const start = () => {
             const status = shell('am', 'start', '-W', '-n', build + '/' + base + '.MainActivity')
             if (!status.includes('Status: ok')) throw new Error(status)

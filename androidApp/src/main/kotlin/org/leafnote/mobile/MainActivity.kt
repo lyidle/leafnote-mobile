@@ -60,7 +60,12 @@ private fun LeafNote(vm: NotesModel) {
                     Page.Plugins -> PluginPage({ vm.page = Page.Settings }, vm::from)
                 }
             }
-            val inset = if (vm.page == Page.Shelf && !vm.trash) 84.dp else 0.dp
+            val inset =
+                when {
+                    vm.page == Page.Document -> 56.dp
+                    vm.page == Page.Shelf && !vm.trash -> 84.dp
+                    else -> 0.dp
+                }
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = inset))
         }
     }

@@ -48,32 +48,27 @@ fun Preferences(
                 HorizontalDivider()
                 FontChoice(FontTarget.App)
             }
-            Surface(onClick = plugins, shape = RoundedCornerShape(18.dp)) {
-                Row(
-                    Modifier.fillMaxWidth().padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Mark(Symbol.Plugins, MaterialTheme.colorScheme.primary, 24)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("插件中心", fontWeight = FontWeight.SemiBold)
-                        Secondary("发现、订阅和管理插件")
-                    }
-                    Mark(Symbol.Forward, MaterialTheme.colorScheme.onSurfaceVariant, 18)
-                }
-            }
+            SettingsLink(Symbol.Plugins, "插件中心", "发现、订阅和管理插件", plugins)
             extra()
-            Surface(onClick = license, shape = RoundedCornerShape(18.dp)) {
-                Row(
-                    Modifier.fillMaxWidth().padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Secondary("墨页  ·  0.1.0")
-                    Spacer(Modifier.weight(1f))
-                    Text("源代码与许可", color = MaterialTheme.colorScheme.primary)
-                    Mark(Symbol.Forward, MaterialTheme.colorScheme.onSurfaceVariant, 18)
-                }
+            SettingsLink(Symbol.Info, "源代码与许可", "墨页  ·  0.1.0", license)
+        }
+    }
+}
+
+@Composable
+private fun SettingsLink(icon: Symbol, title: String, subtitle: String, open: () -> Unit) {
+    Surface(onClick = open, shape = RoundedCornerShape(18.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Mark(icon, MaterialTheme.colorScheme.primary, 24)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(title, fontWeight = FontWeight.SemiBold)
+                Secondary(subtitle)
             }
+            Mark(Symbol.Forward, MaterialTheme.colorScheme.onSurfaceVariant, 18)
         }
     }
 }

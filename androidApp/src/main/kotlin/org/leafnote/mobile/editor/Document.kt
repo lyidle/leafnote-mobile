@@ -29,13 +29,15 @@ fun Document(note: Draft, vm: NotesModel) {
     var preview by rememberSaveable(note.id) { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     val request = remember { FocusRequester() }
+    var finding by remember { mutableStateOf(false) }
+    var locate by remember { mutableStateOf<TextRange?>(null) }
     val state = note.state
     val colors = MaterialTheme.colorScheme
     val exporter =
         rememberLauncherForActivityResult(
             ActivityResultContracts.CreateDocument("text/markdown")
         ) { uri ->
-            if (uri != null) vm.export(uri) else vm.exporting = null
+            if (uri != null) vm.exports.export(uri) else vm.exports.markdown = null
         }
     Column(Modifier.fillMaxSize()) {
         TitleBar(note.status, { vm.flush(true) }) {
@@ -43,9 +45,13 @@ fun Document(note: Draft, vm: NotesModel) {
                 Action(Symbol.Undo, "撤销", state.undoState.canUndo) { state.undoState.undo() }
                 Action(Symbol.Redo, "重做", state.undoState.canRedo) { state.undoState.redo() }
             }
+            Action(Symbol.Search, "笔记内查找", state.text.isNotEmpty()) {
+                focus.clearFocus()
+                finding = true
+            }
             Action(Symbol.Export, "导出 Markdown") {
                 val raw = NoteFiles.merge(note.saved, note.text())
-                vm.exporting = raw
+                vm.exports.markdown = raw
                 exporter.launch(NoteFiles.fileName(NoteFiles.title(raw)))
             }
         }
@@ -83,50 +89,23 @@ fun Document(note: Draft, vm: NotesModel) {
         }
         AnimatedVisibility(!preview) { FormatBar(state) }
     }
+    if (finding) {
+        FindInNote(state.text.toString(), { finding = false }) { match ->
+            finding = false
+            preview = false
+            locate = match
+        }
+    }
+    LaunchedEffect(locate, preview) {
+        val hit = locate ?: return@LaunchedEffect
+        if (!preview && hit.end <= state.text.length) {
+            withFrameNanos {}
+            request.requestFocus()
+            state.edit { selection = hit }
+            locate = null
+        }
+    }
     LaunchedEffect(note.id) {
         if (!preview && state.text.isEmpty()) request.requestFocus()
-    }
-}
-
-@Composable
-private fun FormatBar(state: TextFieldState) {
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 5.dp)
-    ) {
-        listOf(
-                "标题" to "# ",
-                "加粗" to "**",
-                "待办" to "- [ ] ",
-                "列表" to "- ",
-                "引用" to "> ",
-                "代码" to "code",
-            )
-            .forEach { (label, mark) ->
-                TextButton({
-                    state.edit {
-                        val from = selection.min
-                        val to = selection.max
-                        val word = asCharSequence().subSequence(from, to).toString()
-                        when (mark) {
-                            "**" -> {
-                                replace(from, to, "**$word**")
-                                selection = TextRange(from + 2, to + 2)
-                            }
-                            "code" -> {
-                                val block = Markdown.fence(word)
-                                replace(from, to, block)
-                                selection = TextRange(from + block.indexOf('\n') + 1)
-                            }
-                            else -> {
-                                val at = asCharSequence().subSequence(0, from).lastIndexOf('\n') + 1
-                                insert(at, mark)
-                                selection = TextRange(from + mark.length, to + mark.length)
-                            }
-                        }
-                    }
-                }) {
-                    Text(label)
-                }
-            }
     }
 }
