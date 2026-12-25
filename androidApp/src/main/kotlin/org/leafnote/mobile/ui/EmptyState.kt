@@ -22,6 +22,7 @@ fun EmptyState(icon: Symbol, title: String, hint: String, action: String, onClic
             Row(
                 Modifier.widthIn(max = 640.dp)
                     .fillMaxSize()
+                    .edgeScrollbar(scroll)
                     .verticalScroll(scroll)
                     .padding(horizontal = 28.dp, vertical = 8.dp)
                     .heightIn(min = (available - 16.dp).coerceAtLeast(0.dp)),
@@ -30,7 +31,11 @@ fun EmptyState(icon: Symbol, title: String, hint: String, action: String, onClic
             ) {
                 EmptyBadge(icon, compact = true)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
                     Secondary(hint)
                 }
                 Button(onClick) { Text(action) }
@@ -38,13 +43,18 @@ fun EmptyState(icon: Symbol, title: String, hint: String, action: String, onClic
         } else {
             Column(
                 Modifier.fillMaxWidth()
+                    .edgeScrollbar(scroll)
                     .verticalScroll(scroll)
                     .padding(horizontal = 20.dp, vertical = if (short) 8.dp else 64.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(if (short) 6.dp else 12.dp),
             ) {
                 if (available >= 200.dp) EmptyBadge(icon, compact = short)
-                Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                )
                 Secondary(hint)
                 Button(onClick) { Text(action) }
             }

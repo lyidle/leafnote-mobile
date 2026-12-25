@@ -1,5 +1,5 @@
 import { Action } from '../common/Controls'
-import { ALL, TRASH, Category } from './LibraryIndex'
+import { ALL, Category } from './LibraryIndex'
 
 @Component
 export struct GroupPanel {
@@ -27,7 +27,7 @@ export struct GroupPanel {
       { value: '删除分组', action: () => {
         this.getUIContext().showAlertDialog({
           title: '删除「' + item.name + '」？',
-          message: '保留所有笔记，移至未分类。回收站里的笔记仍可恢复。',
+          message: '保留所有笔记，移至未分类。',
           primaryButton: { value: '取消', action: () => {} },
           secondaryButton: { value: '删除分组', action: () => this.remove(item.id) }
         })
@@ -45,7 +45,7 @@ export struct GroupPanel {
         Text(item.count.toString()).fontFamily(this.uiFont).fontSize(14).fontColor($r('app.color.sub'))
       }.layoutWeight(1).constraintSize({ minHeight: 52 }).accessibilityGroup(true)
         .accessibilitySelected(this.current === item.id).focusable(true).onClick(() => this.choose(item.id))
-      if (!this.moving && item.id !== ALL && item.id !== TRASH && item.id !== '') {
+      if (!this.moving && item.id !== ALL && item.id !== '') {
         Button('···').width(44).height(44).fontColor($r('app.color.sub')).backgroundColor(Color.Transparent)
           .bindMenu(this.actions(item)).accessibilityText('管理' + item.name)
       }
@@ -65,7 +65,7 @@ export struct GroupPanel {
             this.close()
           }
         } })
-      }.width('100%')
+      }.width('100%').padding({ left: 20, right: 20 })
       if (this.editing) {
         Row({ space: 10 }) {
           TextInput({ text: this.name, placeholder: '分组名称' }).fontFamily(this.uiFont).layoutWeight(1)
@@ -76,19 +76,19 @@ export struct GroupPanel {
               this.editing = false
             }
           } }).enabled(this.name.trim().length > 0)
-        }.width('100%')
+        }.width('100%').padding({ left: 20, right: 20 })
       } else {
         if (!this.moving) {
-          Action({ text: '＋ 新建分组', primary: true, tap: () => this.edit('', '') })
+          Action({ text: '＋ 新建分组', primary: true, tap: () => this.edit('', '') }).margin({ left: 20 })
         }
         List({ space: 6 }) {
           ForEach(this.items, (item: Category) => {
-            if (!this.moving || (item.id !== ALL && item.id !== TRASH)) {
-              ListItem() { this.category(item) }
+            if (!this.moving || item.id !== ALL) {
+              ListItem() { this.category(item) }.padding({ left: 16, right: 16 })
             }
           }, (item: Category) => JSON.stringify(item))
-        }.width('100%').layoutWeight(1)
+        }.width('100%').layoutWeight(1).scrollBar(BarState.Auto)
       }
-    }.alignItems(HorizontalAlign.Start).width('100%').height('100%').padding(20).backgroundColor($r('app.color.paper'))
+    }.alignItems(HorizontalAlign.Start).width('100%').height('100%').padding({ top: 20, bottom: 20 }).backgroundColor($r('app.color.paper'))
   }
 }

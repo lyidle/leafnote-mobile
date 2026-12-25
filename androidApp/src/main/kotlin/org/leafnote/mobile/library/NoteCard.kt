@@ -19,7 +19,6 @@ import org.leafnote.mobile.ui.*
 internal fun NoteCard(
     note: Entry,
     grid: Boolean,
-    trash: Boolean,
     selecting: Boolean,
     checked: Boolean,
     open: () -> Unit,
@@ -27,8 +26,7 @@ internal fun NoteCard(
     pin: () -> Unit,
     duplicate: () -> Unit,
     relocate: () -> Unit,
-    recycle: () -> Unit,
-    purge: () -> Unit,
+    delete: () -> Unit,
     modifier: Modifier,
 ) {
     val color = MaterialTheme.colorScheme
@@ -56,7 +54,7 @@ internal fun NoteCard(
     Surface(modifier.fillMaxWidth(), color = background, shape = RoundedCornerShape(19.dp)) {
         Column(
             Modifier.combinedClickable(
-                    onClick = { if (selecting) select() else if (trash) menu = true else open() },
+                    onClick = { if (selecting) select() else open() },
                     onLongClick = select,
                     onLongClickLabel = "选择笔记",
                 )
@@ -117,50 +115,38 @@ internal fun NoteCard(
                             Mark(Symbol.More, color.onSurfaceVariant, 19)
                         }
                         DropdownMenu(menu, { menu = false }) {
-                            if (!trash) {
-                                DropdownMenuItem(
-                                    { Text(if (note.pinned) "取消置顶" else "置顶") },
-                                    {
-                                        menu = false
-                                        pin()
-                                    },
-                                    leadingIcon = { Mark(Symbol.Pin, size = 18) },
-                                )
-                                DropdownMenuItem(
-                                    { Text("移至分组") },
-                                    {
-                                        menu = false
-                                        relocate()
-                                    },
-                                    leadingIcon = { Mark(Symbol.Folder, size = 18) },
-                                )
-                                DropdownMenuItem(
-                                    { Text("创建副本") },
-                                    {
-                                        menu = false
-                                        duplicate()
-                                    },
-                                    leadingIcon = { Mark(Symbol.Copy, size = 18) },
-                                )
-                            }
                             DropdownMenuItem(
-                                { Text(if (trash) "恢复" else "移至回收站") },
+                                { Text(if (note.pinned) "取消置顶" else "置顶") },
                                 {
                                     menu = false
-                                    recycle()
+                                    pin()
                                 },
-                                leadingIcon = {
-                                    Mark(if (trash) Symbol.Undo else Symbol.Trash, size = 18)
-                                },
+                                leadingIcon = { Mark(Symbol.Pin, size = 18) },
                             )
-                            if (trash)
-                                DropdownMenuItem(
-                                    { Text("永久删除", color = color.error) },
-                                    {
-                                        menu = false
-                                        purge()
-                                    },
-                                )
+                            DropdownMenuItem(
+                                { Text("移至分组") },
+                                {
+                                    menu = false
+                                    relocate()
+                                },
+                                leadingIcon = { Mark(Symbol.Folder, size = 18) },
+                            )
+                            DropdownMenuItem(
+                                { Text("创建副本") },
+                                {
+                                    menu = false
+                                    duplicate()
+                                },
+                                leadingIcon = { Mark(Symbol.Copy, size = 18) },
+                            )
+                            DropdownMenuItem(
+                                { Text("永久删除", color = color.error) },
+                                {
+                                    menu = false
+                                    delete()
+                                },
+                                leadingIcon = { Mark(Symbol.Trash, color.error, 18) },
+                            )
                         }
                     }
             }

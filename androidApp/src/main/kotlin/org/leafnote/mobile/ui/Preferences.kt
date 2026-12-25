@@ -37,8 +37,11 @@ fun Preferences(
     BackHandler(onBack = back)
     Column {
         TitleBar("设置", back)
+        val scroll = rememberScrollState()
         Column(
-            Modifier.verticalScroll(rememberScrollState())
+            Modifier.fillMaxWidth()
+                .edgeScrollbar(scroll)
+                .verticalScroll(scroll)
                 .padding(horizontal = 18.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {

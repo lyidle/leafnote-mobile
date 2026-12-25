@@ -1,9 +1,11 @@
 import { common } from '@kit.AbilityKit'
 import { Rows } from '../common/Rows'
 import { EmptyState } from '../common/Controls'
-import { choose, read } from '../common/Files'
+import { chooseDocuments, readDocument } from '../common/Files'
 import { interfaceStore, saveOption } from '../common/Preferences'
-import { ALL, TRASH, categories, Category, Note } from '../notes/LibraryIndex'
+import { ShelfToolbar } from '../notes/ShelfToolbar'
+import { ExportPanel } from '../notes/ExportPanel'
+import { ALL, categories, Category, Note, NoteOrder } from '../notes/LibraryIndex'
 import { Notebook, NOTE_LIMIT } from '../notes/Notebook'
 import { SelectionBar } from '../notes/SelectionBar'
 import { NoteCard } from '../notes/NoteCard'
@@ -12,7 +14,6 @@ import { GroupPanel } from '../notes/GroupPanel'
 @Entry
 @Component
 struct Index {
-  @StorageProp('uiFont') uiFont: string = ''
   @StorageProp('reduceMotion') reduce: boolean = false
   private context = this.getUIContext().getHostContext() as common.UIAbilityContext
   private library = new Notebook(this.context.filesDir)
@@ -29,16 +30,19 @@ struct Index {
   @State selected: Set<string> = new Set<string>()
   @State current: string = ALL
   @State cards: boolean = true
-  @State narrow: boolean = false
-  @State byTitle: boolean = false
+  @State columns: number = 2
+  @State order: NoteOrder = NoteOrder.Latest
   @State searching: boolean = false
+  @State importing: boolean = false
+  @State exporting: boolean = false
+  @State cancelling: boolean = false
   private pending: number = -1
   private revision: number = 0
 
   aboutToAppear(): void {
     const prefs = interfaceStore(this.context)
     this.cards = prefs.getSync('cards', true) as boolean
-    this.byTitle = prefs.getSync('byTitle', false) as boolean
+    this.order = prefs.getSync('order', NoteOrder.Latest) as NoteOrder
   }
 
   onPageShow(): void {
@@ -55,12 +59,25 @@ struct Index {
   }
 
   onBackPress(): boolean {
+    if (this.exporting) {
+      this.cancelling = true
+      return true
+    }
     if (this.panel) {
       this.panel = false
       return true
     }
     if (this.selecting) {
       this.endSelection()
+      return true
+    }
+    if (this.query) {
+      this.query = ''
+      this.refresh()
+      return true
+    }
+    if (this.scope !== ALL) {
+      this.select(ALL)
       return true
     }
     return false
@@ -84,7 +101,7 @@ struct Index {
       this.items = categories(catalog)
       this.heading = this.items.find((item: Category) => item.id === this.scope)?.name ?? '全部笔记'
       this.searching = this.query.trim().length > 0
-      const results = await this.library.list(catalog, this.query, this.scope, this.byTitle,
+      const results = await this.library.list(catalog, this.query, this.scope, this.order,
         () => revision !== this.revision)
       if (revision === this.revision) {
         this.rows.replace(results)
@@ -105,11 +122,8 @@ struct Index {
 
   private create(text: string): void {
     try {
-      const groupId = this.scope === ALL || this.scope === TRASH ? '' : this.scope
+      const groupId = this.scope === ALL ? '' : this.scope
       const id = this.library.save('', text, groupId)
-      if (this.scope === TRASH) {
-        this.scope = ALL
-      }
       this.query = ''
       this.open(id)
     } catch (e) {
@@ -117,14 +131,60 @@ struct Index {
     }
   }
 
+  private confirmExport(): void {
+    if (this.importing || this.exporting || this.selecting) {
+      return
+    }
+    this.getUIContext().showAlertDialog({
+      title: '导出笔记库',
+      message: '所有分组的笔记将保存为 ZIP 内的 Markdown 文件，附带分组和置顶信息。解压后可以在电脑上打开笔记文件夹。',
+      primaryButton: { value: '取消', action: () => {} },
+      secondaryButton: { value: '选择位置', action: () => {
+        this.cancelling = false
+        this.exporting = true
+      } }
+    })
+  }
+
   private async importNote(): Promise<void> {
+    if (this.importing || this.exporting || this.selecting) {
+      return
+    }
+    this.importing = true
+    const group = this.scope === ALL ? '' : this.scope
+    let added = 0
+    let skipped = 0
     try {
-      const path = await choose(this.context, 'Markdown|.md,.markdown,.txt')
-      if (path) {
-        this.create(read(path, NOTE_LIMIT))
+      const paths = await chooseDocuments(this.context, 'Markdown|.md,.markdown,.txt', 50)
+      if (!paths.length) {
+        return
       }
+      for (const path of Array.from(new Set<string>(paths))) {
+        let raw: string
+        try {
+          raw = await readDocument(path, NOTE_LIMIT)
+        } catch (e) {
+          skipped++
+          continue
+        }
+        const id = this.library.save('', raw, group)
+        added++
+        if (paths.length === 1) {
+          this.query = ''
+          this.open(id)
+          return
+        }
+      }
+      this.toast(paths.length === 1 ? '请选择 2 MiB 以内的 UTF-8 笔记' :
+        '已导入 ' + added + ' 篇笔记' + (skipped ? '，跳过 ' + skipped + ' 个不可用文件' : ''))
     } catch (e) {
-      this.toast('请选择 2 MiB 以内的 UTF-8 笔记')
+      this.toast('已导入 ' + added + ' 篇，导入中断，请检查文件权限或可用空间')
+    } finally {
+      this.importing = false
+      if (added > 0) {
+        this.query = ''
+        this.refresh()
+      }
     }
   }
 
@@ -154,8 +214,6 @@ struct Index {
       } else {
         this.selected.add(row.id)
       }
-    } else if (row.trash) {
-      this.beginSelection(row.id)
     } else {
       this.open(row.id)
     }
@@ -188,20 +246,29 @@ struct Index {
     }
   }
 
-  private confirmRemoval(ids: string[], title: string = ''): void {
-    if (!ids.length || this.searching) {
+  private confirmRemoval(ids: string[]): void {
+    if (!ids.length || this.searching || this.importing) {
       return
     }
     const revision = this.revision
-    const purge = this.scope === TRASH
-    const subject = title ? '「' + title + '」' : ids.length + ' 篇笔记'
+    const remaining = new Set<string>(ids)
+    let subject = ids.length + ' 篇笔记'
+    for (let i = 0; remaining.size && i < this.rows.totalCount(); i++) {
+      const row = this.rows.getData(i)
+      if (remaining.delete(row.id) && ids.length === 1) {
+        subject = '「' + row.title + '」'
+      }
+    }
+    if (remaining.size > 0) {
+      return
+    }
     this.getUIContext().showAlertDialog({
-      title: purge ? '永久删除' + subject + '？' : '将' + subject + '移到回收站？',
-      message: purge ? '删除后无法恢复。' : '可在回收站中恢复。',
+      title: '永久删除' + subject + '？',
+      message: '此操作无法撤销。',
       primaryButton: { value: '取消', action: () => {} },
-      secondaryButton: { value: purge ? '永久删除' : '移到回收站', action: () => {
+      secondaryButton: { value: '永久删除', action: () => {
         if (this.revision === revision) {
-          this.update(ids, purge ? 'delete' : 'trash')
+          this.update(ids, 'delete')
         }
       } }
     })
@@ -209,20 +276,12 @@ struct Index {
 
   private actions(row: Note): MenuElement[] {
     const ids: string[] = [row.id]
-    const select: MenuElement = { value: '多选', action: () => this.beginSelection(row.id) }
-    if (!row.trash) {
-      return [
-        select,
-        { value: row.pinned ? '取消置顶' : '置顶', action: () => this.update(ids, 'pin') },
-        { value: '创建副本', action: () => this.update(ids, 'duplicate') },
-        { value: '移到分组', action: () => this.showGroups(ids, row.groupId) },
-        { value: '移到回收站', action: () => this.confirmRemoval(ids, row.title) }
-      ]
-    }
     return [
-      select,
-      { value: '恢复', action: () => this.update(ids, 'restore') },
-      { value: '永久删除', action: () => this.confirmRemoval(ids, row.title) }
+      { value: '多选', action: () => this.beginSelection(row.id) },
+      { value: row.pinned ? '取消置顶' : '置顶', action: () => this.update(ids, 'pin') },
+      { value: '创建副本', action: () => this.update(ids, 'duplicate') },
+      { value: '移到分组', action: () => this.showGroups(ids, row.groupId) },
+      { value: '永久删除', action: () => this.confirmRemoval(ids) }
     ]
   }
 
@@ -274,24 +333,25 @@ struct Index {
     }
   }
 
-  private sort(byTitle: boolean): void {
-    this.byTitle = byTitle
-    saveOption(this.context, 'byTitle', byTitle).catch(() => this.toast('排序偏好保存失败'))
+  private sort(order: NoteOrder): void {
+    this.order = order
+    saveOption(this.context, 'order', order).catch(() => this.toast('排序偏好保存失败'))
     this.refresh()
   }
 
-  private more(byTitle: boolean, selectable: boolean): MenuElement[] {
-    const menu: MenuElement[] = [
-      { value: (byTitle ? '' : '✓ ') + '按修改日期排序', action: () => this.sort(false) },
-      { value: (byTitle ? '✓ ' : '') + '按标题排序', action: () => this.sort(true) },
-      { value: '导入文件', action: () => this.importNote() },
-      { value: '插件模板', action: () => this.getUIContext().getRouter().pushUrl({ url: 'pages/Plugins' }) },
-      { value: '设置', action: () => this.getUIContext().getRouter().pushUrl({ url: 'pages/Settings' }) }
-    ]
-    if (selectable) {
-      menu.unshift({ value: '多选', action: () => this.beginSelection() })
+  private search(query: string): void {
+    if (this.selecting || this.query === query) {
+      return
     }
-    return menu
+    this.query = query
+    this.cancelSearch()
+    this.searching = true
+    this.pending = setTimeout(() => this.refresh(), 160)
+  }
+
+  private toggleView(): void {
+    this.getUIContext().animateTo({ duration: this.reduce ? 0 : 180 }, () => this.cards = !this.cards)
+    saveOption(this.context, 'cards', this.cards).catch(() => this.toast('视图偏好保存失败'))
   }
 
   @Builder
@@ -301,82 +361,57 @@ struct Index {
       save: (id: string, name: string) => this.saveGroup(id, name), close: () => this.panel = false })
   }
 
-  @Builder
-  header() {
-    Row({ space: 6 }) {
-      Row({ space: 6 }) {
-        Text(this.heading).fontFamily(this.uiFont).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink'))
-          .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).fontSize(30).flexShrink(1)
-        Text('⌄').fontSize(22).fontColor($r('app.color.sub'))
-      }.layoutWeight(1).height(54).focusable(true).accessibilityGroup(true).accessibilityDescription('打开笔记分组')
-        .onClick(() => this.showGroups([], this.scope))
-      Button(this.cards ? '列表' : '卡片').fontFamily(this.uiFont).fontSize(14).fontColor($r('app.color.primary'))
-        .backgroundColor(Color.Transparent).height(44).padding({ left: 6, right: 6 })
-        .onClick(() => {
-          this.getUIContext().animateTo({ duration: this.reduce ? 0 : 180 }, () => this.cards = !this.cards)
-          saveOption(this.context, 'cards', this.cards).catch(() => this.toast('视图偏好保存失败'))
-        })
-      Button('···').width(44).height(44).fontColor($r('app.color.ink')).backgroundColor($r('app.color.surface'))
-        .accessibilityText('更多').bindMenu(this.more(this.byTitle, !this.searching && this.count > 0))
-    }.width('100%')
-  }
-
   build() {
     Stack({ alignContent: Alignment.BottomEnd }) {
       Column({ space: 12 }) {
         if (this.selecting) {
           SelectionBar({
-            total: this.count, count: this.selected.size, trash: this.scope === TRASH,
+            total: this.count, count: this.selected.size,
             cancel: () => this.endSelection(), toggleAll: () => this.toggleAll(),
-            organize: () => {
-              const ids = Array.from(this.selected)
-              if (this.scope === TRASH) {
-                this.update(ids, 'restore')
-              } else if (ids.length) {
-                this.showGroups(ids, ALL)
-              }
-            },
+            organize: () => this.showGroups(Array.from(this.selected), ALL),
             remove: () => this.confirmRemoval(Array.from(this.selected))
           }).transition(TransitionEffect.OPACITY)
         } else {
-          this.header()
-          Search({ value: this.query, placeholder: '搜索标题或正文' })
-            .textFont({ family: this.uiFont }).placeholderFont({ family: this.uiFont }).width('100%').height(44)
-            .backgroundColor($r('app.color.surface'))
-            .onChange((query: string) => {
-              if (this.selecting || this.query === query) {
-                return
-              }
-              this.query = query
-              this.cancelSearch()
-              this.searching = true
-              this.pending = setTimeout(() => this.refresh(), 160)
-            })
+          ShelfToolbar({
+            heading: this.heading, query: this.query, order: this.order, cards: this.cards,
+            selectable: !this.searching && this.count > 0, groups: () => this.showGroups([], this.scope),
+            exportNotes: () => this.confirmExport(),
+            sort: (order: NoteOrder) => this.sort(order), search: (query: string) => this.search(query),
+            toggle: () => this.toggleView(), importNote: () => this.importNote(), select: () => this.beginSelection()
+          })
         }
-        if (this.searching) {
+        if (this.searching || this.importing) {
           LoadingProgress().width(32).height(32).color($r('app.color.primary'))
         } else if (this.count === 0) {
-          EmptyState({ title: this.query ? '没有搜索结果' : this.scope === TRASH ? '回收站为空' : '写下第一篇笔记',
-            hint: this.query ? '试试其他关键词。' : this.scope === TRASH ? '删除的笔记会显示在这里。' : '点右下角加号，或从更多菜单导入文件。' })
+          EmptyState({ title: this.query ? '没有搜索结果' : '写下第一篇笔记',
+            hint: this.query ? '试试其他关键词。' : '点右下角加号，或从更多菜单导入文件。' })
         } else {
           List({ space: 10 }) {
             LazyForEach(this.rows, (row: Note) => {
               ListItem() {
                 NoteCard({ note: row, cards: this.cards, actions: this.actions(row),
-                  selecting: this.selecting, checked: this.selected.has(row.id), open: () => this.tap(row) })
-              }
+                  selecting: this.selecting, checked: this.selected.has(row.id),
+                  open: () => this.tap(row), select: () => this.selecting ? this.tap(row) : this.beginSelection(row.id) })
+              }.padding({ left: 10, right: 10 })
             }, (row: Note) => row.id + ':' + row.modifiedAt)
-          }.lanes(this.cards && !this.narrow ? 2 : 1, 10).layoutWeight(1).width('100%')
-            .contentEndOffset(this.scope === TRASH ? 16 : 92)
+          }.lanes(this.cards ? this.columns : 1).layoutWeight(1).width('100%')
+            .scrollBar(BarState.Auto).contentEndOffset(this.selecting ? 16 : 92)
         }
-      }.padding({ left: 16, right: 16, top: 12 }).width('100%').height('100%')
-      if (this.scope !== TRASH && !this.selecting) {
+      }.padding({ top: 12 }).width('100%').height('100%')
+        .enabled(!this.exporting).accessibilityLevel(this.exporting ? 'no-hide-descendants' : 'auto')
+      if (this.exporting) {
+        ExportPanel({ cancelling: $cancelling, complete: (message: string) => {
+          this.exporting = false
+          this.toast(message)
+        } })
+      } else if (!this.selecting) {
         Button('+', { type: ButtonType.Circle }).fontSize(32).width(60).height(60).margin(20)
           .fontColor($r('app.color.on_primary')).backgroundColor($r('app.color.primary'))
           .accessibilityText('新建笔记').onClick(() => this.create(''))
       }
     }.width('100%').height('100%').backgroundColor($r('app.color.paper'))
+      .enabled(!this.importing)
       .bindSheet($$this.panel, this.groups(), { height: SheetSize.LARGE, showClose: false })
-      .onAreaChange((_, area) => this.narrow = Number(area.width) < 316)
+      .onAreaChange((_, area) => this.columns = Number(area.width) < 316 ? 1 : 2)
   }
 }

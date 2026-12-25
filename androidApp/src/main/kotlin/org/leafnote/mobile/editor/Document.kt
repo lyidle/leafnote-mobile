@@ -31,6 +31,7 @@ fun Document(note: Draft, vm: NotesModel) {
     val request = remember { FocusRequester() }
     var finding by remember { mutableStateOf(false) }
     var locate by remember { mutableStateOf<TextRange?>(null) }
+    val scroll = rememberScrollState()
     val state = note.state
     val colors = MaterialTheme.colorScheme
     val exporter =
@@ -69,8 +70,10 @@ fun Document(note: Draft, vm: NotesModel) {
                     BasicTextField(
                         state,
                         Modifier.fillMaxSize()
+                            .edgeScrollbar(scroll)
                             .padding(horizontal = 20.dp, vertical = 16.dp)
                             .focusRequester(request),
+                        scrollState = scroll,
                         textStyle =
                             MaterialTheme.typography.bodyLarge.copy(
                                 color = colors.onSurface,

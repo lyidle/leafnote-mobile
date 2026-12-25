@@ -17,7 +17,7 @@ struct Settings {
 
   build() {
     Column({ space: 18 }) {
-      Header({ title: '设置' })
+      Header({ title: '设置' }).width('100%').constraintSize({ maxWidth: 820 }).padding({ left: 16, right: 16 })
       Scroll() {
         Column({ space: 16 }) {
           Column({ space: 12 }) {
@@ -57,9 +57,8 @@ struct Settings {
             }.fontSize(14).fontColor($r('app.color.primary'))
           }.width('100%').padding(18).backgroundColor($r('app.color.surface')).borderRadius(16)
             .focusable(true).onClick(() => this.getUIContext().getRouter().pushUrl({ url: 'pages/License' }))
-        }.width('100%')
-      }.width('100%').layoutWeight(1).align(Alignment.Top)
-    }.width('100%').height('100%').padding(16)
-      .constraintSize({ maxWidth: 820 }).backgroundColor($r('app.color.paper'))
+        }.width('100%').constraintSize({ maxWidth: 820 }).padding({ left: 16, right: 16 })
+      }.width('100%').layoutWeight(1).align(Alignment.Top).scrollBar(BarState.Auto)
+    }.width('100%').height('100%').padding({ top: 16, bottom: 16 }).backgroundColor($r('app.color.paper'))
   }
 }

@@ -17,6 +17,7 @@ import org.leafnote.mobile.core.*
 import org.leafnote.mobile.ui.FontTarget
 import org.leafnote.mobile.ui.LocalFonts
 import org.leafnote.mobile.ui.Secondary
+import org.leafnote.mobile.ui.edgeScrollbar
 
 @Composable
 fun Preview(state: TextFieldState) {
@@ -33,7 +34,7 @@ fun Preview(state: TextFieldState) {
         return
     }
     LazyColumn(
-        Modifier.fillMaxSize(),
+        Modifier.fillMaxSize().edgeScrollbar(scroll),
         state = scroll,
         contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -42,7 +43,8 @@ fun Preview(state: TextFieldState) {
             val colors = MaterialTheme.colorScheme
             val rich =
                 remember(block.type, block.text, codeFont) {
-                    if (block.type == "code") AnnotatedString(block.text) else inline(block.text, codeFont)
+                    if (block.type == "code") AnnotatedString(block.text)
+                    else inline(block.text, codeFont)
                 }
             when (block.type) {
                 "heading" ->
@@ -107,8 +109,7 @@ private fun inline(raw: String, codeFont: FontFamily) = buildAnnotatedString {
         append(raw.substring(at, mark.range.first))
         val bold = mark.groupValues[1].isNotEmpty()
         withStyle(
-            if (bold) SpanStyle(fontWeight = FontWeight.Bold)
-            else SpanStyle(fontFamily = codeFont)
+            if (bold) SpanStyle(fontWeight = FontWeight.Bold) else SpanStyle(fontFamily = codeFont)
         ) {
             append(mark.groupValues[if (bold) 1 else 2])
         }

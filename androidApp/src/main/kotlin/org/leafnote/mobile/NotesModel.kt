@@ -50,11 +50,8 @@ class NotesModel(app: Application) : AndroidViewModel(app) {
     val rows
         get() = shelf.rows
 
-    val trash
-        get() = scope == TRASH
-
     private val targetGroup
-        get() = scope.takeUnless { it == ALL_NOTES || it == UNGROUPED || it == TRASH }
+        get() = scope.takeUnless { it == ALL_NOTES || it == UNGROUPED }
 
     var searching by mutableStateOf(false)
     var query by mutableStateOf("")
@@ -107,6 +104,7 @@ class NotesModel(app: Application) : AndroidViewModel(app) {
     fun search(q: String) {
         val term = q.take(160)
         val changed = query != term
+        if (changed) loading = true
         query = term
         val folder = scope
         val order = sort
@@ -147,7 +145,7 @@ class NotesModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun importFiles(uris: List<Uri>) {
-        if (uris.isEmpty() || opening) return
+        if (uris.isEmpty() || opening || actions.changing) return
         val folder = targetGroup
         val files = uris.distinct()
         if (files.size == 1) {
@@ -167,7 +165,6 @@ class NotesModel(app: Application) : AndroidViewModel(app) {
                     }
                 if (summary.added > 0 && scope == initialScope) {
                     searching = false
-                    if (trash) scope = ALL_NOTES
                     search("")
                 } else search(query)
                 message = summary.description()
@@ -180,14 +177,13 @@ class NotesModel(app: Application) : AndroidViewModel(app) {
     fun edit(e: Entry) = openDocument(created = false) { Draft(e.id, db.read(e.id)) }
 
     private fun openDocument(created: Boolean = true, read: () -> Draft) {
-        if (opening) return
+        if (opening || actions.changing) return
         opening = true
         viewModelScope.launch {
             try {
                 val note = withContext(Dispatchers.IO) { read() }
                 if (created) {
                     searching = false
-                    if (trash) scope = ALL_NOTES
                     search("")
                 }
                 draft = note

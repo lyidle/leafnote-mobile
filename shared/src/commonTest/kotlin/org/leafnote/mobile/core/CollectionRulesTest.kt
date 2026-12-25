@@ -11,6 +11,8 @@ class CollectionRulesTest {
                 "",
                 ".",
                 "..",
+                "全部笔记",
+                " 未分类 ",
                 "a/b",
                 "a\\b",
                 "a\nb",

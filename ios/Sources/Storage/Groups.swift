@@ -12,13 +12,11 @@ struct GroupSummary: Sendable {
     var groups = [NoteGroup]()
     var total = 0
     var unfiled = 0
-    var trash = 0
 
     func name(_ scope: ShelfScope) -> String {
         switch scope {
         case .all: return "全部笔记"
         case .unfiled: return "未分类"
-        case .trash: return "回收站"
         case .group(let id): return groups.first { $0.id == id }?.name ?? "全部笔记"
         }
     }
@@ -26,52 +24,56 @@ struct GroupSummary: Sendable {
 
 extension NoteTable {
     func prepareSchema() throws {
-        let columns = try query("PRAGMA table_info(notes)") { string($0, 1) }
-        let migrating = columns.contains("modified") && !columns.contains("uuid")
-        if migrating { try execute("ALTER TABLE notes RENAME TO previous_notes") }
         try execute("""
             CREATE TABLE IF NOT EXISTS notes(
                 id INTEGER PRIMARY KEY AUTOINCREMENT, uuid TEXT NOT NULL UNIQUE,
                 title TEXT NOT NULL, body TEXT NOT NULL, modifiedAt INTEGER NOT NULL,
-                pinned INTEGER NOT NULL DEFAULT 0, trash INTEGER NOT NULL DEFAULT 0,
-                groupID TEXT NOT NULL DEFAULT '', deletionID TEXT
+                pinned INTEGER NOT NULL DEFAULT 0, groupID TEXT NOT NULL DEFAULT ''
             )
             """)
-        if migrating {
-            let keys = try query("SELECT id FROM previous_notes") { string($0, 0) }
-            for key in keys {
-                try execute("""
-                    INSERT INTO notes(id,uuid,title,body,modifiedAt,pinned,trash,deletionID)
-                    SELECT id,?,title,body,CAST(modified*1000 AS INTEGER),pinned,trash,
-                        CASE WHEN trash=1 THEN ? END FROM previous_notes WHERE id=?
-                    """, [Self.uuid(), Self.uuid(), key], one: true)
-            }
-            try execute("DROP TABLE previous_notes")
-        }
-        try execute("CREATE INDEX IF NOT EXISTS listing ON notes(trash, pinned DESC, modifiedAt DESC)")
-        try execute("CREATE INDEX IF NOT EXISTS membership ON notes(groupID, trash)")
         try execute("CREATE TABLE IF NOT EXISTS groups(id TEXT PRIMARY KEY, name TEXT NOT NULL, modifiedAt INTEGER NOT NULL)")
         try execute("""
             CREATE TABLE IF NOT EXISTS deletions(
                 id TEXT PRIMARY KEY, kind TEXT NOT NULL, targetID TEXT NOT NULL, modifiedAt INTEGER NOT NULL
             )
             """)
+        let columns = try query("PRAGMA table_info(notes)") { string($0, 1) }
+        if columns.contains("trash") {
+            // The open transaction preserves row IDs, the autoincrement high-water mark and
+            // the original deletion event IDs. A failed schema change rolls back all steps.
+            let invalid = try query("""
+                SELECT 1 FROM notes WHERE trash NOT IN (0,1) OR trash IS NULL
+                    OR (trash=1 AND (deletionID IS NULL OR deletionID='')) LIMIT 1
+                """) { _ in true }
+            guard invalid.isEmpty else { throw Failure.storage }
+            try execute("""
+                INSERT INTO deletions(id,kind,targetID,modifiedAt)
+                SELECT deletionID,'note',uuid,max(modifiedAt+1,CAST(? AS INTEGER)) FROM notes WHERE trash=1
+                """, [Self.now])
+            try execute("DELETE FROM notes WHERE trash=1")
+            try execute("DROP INDEX IF EXISTS listing")
+            try execute("DROP INDEX IF EXISTS membership")
+            try execute("ALTER TABLE notes DROP COLUMN trash")
+            try execute("ALTER TABLE notes DROP COLUMN deletionID")
+        }
+        try execute("CREATE INDEX IF NOT EXISTS listing ON notes(pinned DESC, modifiedAt DESC)")
+        try execute("CREATE INDEX IF NOT EXISTS membership ON notes(groupID)")
+        try prepareLibraryIdentity()
     }
 
     func summary() throws -> GroupSummary {
         let groups = try query("""
             SELECT g.id,g.name,g.modifiedAt,count(n.id) FROM groups g
-            LEFT JOIN notes n ON g.id=n.groupID AND n.trash=0 GROUP BY g.id ORDER BY g.rowid
+            LEFT JOIN notes n ON g.id=n.groupID GROUP BY g.id ORDER BY g.rowid
             """) { stmt in
             NoteGroup(id: string(stmt, 0), name: string(stmt, 1), modifiedAt: sqlite3_column_int64(stmt, 2),
                       count: Int(sqlite3_column_int64(stmt, 3)))
         }
         let counts = try query("""
-            SELECT count(CASE WHEN trash=0 THEN 1 END),
-                   count(CASE WHEN trash=0 AND groupID='' THEN 1 END),sum(trash) FROM notes
+            SELECT count(*),count(CASE WHEN groupID='' THEN 1 END) FROM notes
             """) { stmt in
             GroupSummary(groups: groups, total: Int(sqlite3_column_int64(stmt, 0)),
-                         unfiled: Int(sqlite3_column_int64(stmt, 1)), trash: Int(sqlite3_column_int64(stmt, 2)))
+                         unfiled: Int(sqlite3_column_int64(stmt, 1)))
         }
         guard let result = counts.first else { throw Failure.storage }
         return result
@@ -85,8 +87,8 @@ extension NoteTable {
         let stem = String(value.prefix(while: { $0 != "." })).trimmingCharacters(in: .whitespaces).uppercased()
         guard !value.isEmpty, value.utf16.count <= 64, !value.hasSuffix("."),
               value.rangeOfCharacter(from: forbidden) == nil,
-              stem.range(of: "^(CON|PRN|AUX|NUL|CONIN\\$|CONOUT\\$|COM[1-9]|LPT[1-9])$", options: .regularExpression) == nil,
-              !["全部笔记", "未分类", "回收站"].contains(value),
+              stem.range(of: "^(CON|PRN|AUX|NUL|CONIN\\$|CONOUT\\$|COM[1-9¹²³]|LPT[1-9¹²³])$", options: .regularExpression) == nil,
+              !["全部笔记", "未分类"].contains(value),
               !names.contains(where: { $0.caseInsensitiveCompare(value) == .orderedSame }) else {
             throw Failure.invalidName
         }

@@ -1,5 +1,7 @@
 import { util } from '@kit.ArkTS'
-import { atomicWrite, readOptional } from '../common/Files'
+import { fileIo as fs } from '@kit.CoreFileKit'
+import { atomicWrite, read } from '../common/Files'
+import { commitLibrary } from '../common/LibraryVersion'
 
 const LIMIT: number = 16 * 1024 * 1024
 
@@ -12,15 +14,9 @@ export class Note {
   title: string = ''
   excerpt: string = ''
   pinned: boolean = false
-  trash: boolean = false
   modifiedAt: number = 0
   groupId: string = ''
-  deletionId: string = ''
   alternate: boolean = false
-}
-
-class PreviousNote extends Note {
-  modified: number = 0
 }
 
 export class NoteGroup {
@@ -49,42 +45,93 @@ export class LibraryIndex {
   pendingPurges: string[] = []
 }
 
-export function commit(path: string, catalog: LibraryIndex): void {
+export function commit(path: string, catalog: LibraryIndex, changed: boolean = true): void {
   const data = JSON.stringify(catalog)
   if (new util.TextEncoder().encodeInto(data).byteLength > LIMIT) {
     throw new Error('笔记索引已满')
   }
-  atomicWrite(path, data)
+  if (changed) {
+    commitLibrary(path, data)
+  } else {
+    atomicWrite(path, data)
+  }
 }
 
 export function loadIndex(path: string): LibraryIndex {
-  const data = readOptional(path, LIMIT)
-  if (!data) {
+  if (!fs.accessSync(path)) {
     return new LibraryIndex()
   }
-  if (!data.trimStart().startsWith('[')) {
-    return JSON.parse(data) as LibraryIndex
+  const catalog = JSON.parse(read(path, LIMIT)) as LibraryIndex
+  if (!Array.isArray(catalog.notes) || !Array.isArray(catalog.groups) ||
+    !Array.isArray(catalog.deletions) || !Array.isArray(catalog.pendingPurges)) {
+    throw new Error('笔记索引无效')
   }
-  // Upgrade only the metadata. The original UUID still resolves to the same file.
-  const catalog = new LibraryIndex()
-  const previous = JSON.parse(data) as PreviousNote[]
-  for (const old of previous) {
+  if (catalog.notes.some((row: Note) => (row as PreviousNote).trash !== undefined)) {
+    upgrade(path, catalog)
+  }
+  return catalog
+}
+
+class PreviousNote extends Note {
+  trash: boolean = false
+  deletionId: string = ''
+}
+
+// Rewrite the previous index once, without touching either body slot until commit succeeds.
+function upgrade(path: string, catalog: LibraryIndex): void {
+  const active: Note[] = []
+  const seen = new Set<string>()
+  for (const row of catalog.notes) {
+    const old = row as PreviousNote
+    if (typeof old.trash !== 'boolean' || !validId(old.id) || seen.has(old.id.toLowerCase()) ||
+      !Number.isFinite(old.modifiedAt) || typeof old.alternate !== 'boolean') {
+      throw new Error('笔记索引无效')
+    }
+    seen.add(old.id.toLowerCase())
+    if (old.trash) {
+      if (!validId(old.deletionId)) {
+        throw new Error('删除记录无效')
+      }
+      const event = new Deletion('note', old.id, old.modifiedAt)
+      event.id = old.deletionId
+      catalog.deletions.push(event)
+      catalog.pendingPurges.push(old.id)
+      continue
+    }
     const note = new Note()
     note.id = old.id
     note.title = old.title
     note.excerpt = old.excerpt
     note.pinned = old.pinned
-    note.trash = old.trash
-    note.modifiedAt = old.modified
-    note.deletionId = old.trash ? uuid() : ''
-    catalog.notes.push(note)
+    note.modifiedAt = old.modifiedAt
+    note.groupId = old.groupId
+    note.alternate = old.alternate
+    active.push(note)
   }
+  catalog.notes = active
   commit(path, catalog)
-  return catalog
+}
+
+export function validId(id: string): boolean {
+  return typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
+}
+
+export const NOTE_LIMIT: number = 2 * 1024 * 1024
+
+export function notePath(root: string, id: string, alternate: boolean): string {
+  if (!validId(id) || typeof alternate !== 'boolean') {
+    throw new Error('无效笔记')
+  }
+  return root + '/' + id + (alternate ? '.alt.md' : '.md')
+}
+
+export enum NoteOrder {
+  Latest,
+  Title,
+  Oldest
 }
 
 export const ALL = 'all'
-export const TRASH = 'trash'
 
 export class Category {
   id: string
@@ -100,7 +147,6 @@ export class Category {
 export function categories(catalog: LibraryIndex): Category[] {
   const all = new Category(ALL, '全部笔记')
   const unfiled = new Category('', '未分类')
-  const trash = new Category(TRASH, '回收站')
   const rows: Category[] = [all, unfiled]
   const byId = new Map<string, Category>()
   for (const group of catalog.groups) {
@@ -109,14 +155,9 @@ export function categories(catalog: LibraryIndex): Category[] {
     byId.set(group.id, row)
   }
   for (const note of catalog.notes) {
-    if (note.trash) {
-      trash.count++
-    } else {
-      all.count++
-      const row = byId.get(note.groupId) ?? unfiled
-      row.count++
-    }
+    all.count++
+    const row = byId.get(note.groupId) ?? unfiled
+    row.count++
   }
-  rows.push(trash)
   return rows
 }

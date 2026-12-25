@@ -3,13 +3,11 @@ import SwiftUI
 /// Keep the exact targets displayed in the confirmation, even when the list refreshes.
 struct Removal {
     let ids: Set<Int64>
-    let purge: Bool
     let title: String?
 
-    var action: String { purge ? "永久删除" : "移到回收站" }
     var question: String {
         let subject = title.map { "「\($0)」" } ?? "\(ids.count) 篇笔记"
-        return purge ? "永久删除\(subject)？" : "将\(subject)移到回收站？"
+        return "永久删除\(subject)？"
     }
 }
 
@@ -30,23 +28,19 @@ struct SelectionBar: View {
                 }.frame(minHeight: 44).accessibilityHint("仅限当前筛选结果")
             }
             HStack(spacing: 12) {
-                if library.trash {
-                    Button { library.change(library.selected, .restore) } label: {
-                        Label("恢复", systemImage: "arrow.uturn.backward")
+                Menu {
+                    Button("未分类") { library.change(library.selected, .move("")) }
+                    ForEach(library.summary.groups) { group in
+                        Button(group.name) { library.change(library.selected, .move(group.id)) }
                     }
-                } else {
-                    Menu {
-                        Button("未分类") { library.change(library.selected, .move("")) }
-                        ForEach(library.summary.groups) { group in
-                            Button(group.name) { library.change(library.selected, .move(group.id)) }
-                        }
-                    } label: { Label("移到分组", systemImage: "folder") }
-                }
+                } label: { Label("移到分组", systemImage: "folder") }
                 Spacer(minLength: 0)
                 Button(role: .destructive) {
-                    removal = Removal(ids: library.selected, purge: library.trash, title: nil)
+                    let ids = library.selected
+                    let title = ids.count == 1 ? library.rows.first(where: { ids.contains($0.id) })?.title : nil
+                    removal = Removal(ids: ids, title: title)
                 } label: {
-                    Label(library.trash ? "永久删除" : "移到回收站", systemImage: "trash")
+                    Label("永久删除", systemImage: "trash")
                 }
             }
             .buttonStyle(.bordered).appFont(.subheadline).frame(minHeight: 44)

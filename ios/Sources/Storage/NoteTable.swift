@@ -9,12 +9,17 @@ struct NoteRow: Identifiable, Sendable {
     let pinned: Bool
     let modifiedAt: Int64
     let groupID: String
-    let deletionID: String?
     var modified: Date { Date(timeIntervalSince1970: Double(modifiedAt) / 1000) }
 }
 
+enum NoteOrder: String, CaseIterable, Sendable {
+    case latest = "修改时间"
+    case title = "标题"
+    case oldest = "最早修改"
+}
+
 enum ShelfScope: Equatable, Sendable {
-    case all, unfiled, group(String), trash
+    case all, unfiled, group(String)
 
     var groupID: String {
         if case .group(let id) = self { return id }
@@ -25,7 +30,7 @@ enum ShelfScope: Equatable, Sendable {
 /// Local row IDs are navigation handles only. Cross-device references use UUIDs.
 actor NoteTable {
     enum Failure: Error { case storage, missing, invalidName }
-    enum Change: Sendable { case pin, duplicate, trash, restore, purge, move(String) }
+    enum Change: Sendable { case pin, duplicate, delete, move(String) }
     private var db: OpaquePointer?
     private let file: URL
     private let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
@@ -107,27 +112,28 @@ actor NoteTable {
         return String(decoding: UnsafeBufferPointer(start: data, count: count), as: UTF8.self)
     }
 
-    func list(scope: ShelfScope, query key: String, byTitle: Bool = false) throws -> [NoteRow] {
+    func list(scope: ShelfScope, query key: String, order: NoteOrder = .latest) throws -> [NoteRow] {
         var sql = """
-        SELECT id, uuid, title, substr(body, 1, 180), pinned, modifiedAt, groupID, deletionID FROM notes
-        WHERE trash=? AND (?='' OR instr(lower(title),lower(?))>0 OR instr(lower(body),lower(?))>0)
+        SELECT id, uuid, title, substr(body, 1, 180), pinned, modifiedAt, groupID FROM notes
+        WHERE (?='' OR instr(lower(title),lower(?))>0 OR instr(lower(body),lower(?))>0)
         """
-        var args = [scope == .trash ? "1" : "0", key, key, key]
-        if scope != .all && scope != .trash {
+        var args = [key, key, key]
+        if scope != .all {
             sql += " AND groupID=?"
             args.append(scope.groupID)
         }
-        sql += " ORDER BY pinned DESC, modifiedAt DESC, id DESC"
+        sql += order == .oldest
+            ? " ORDER BY pinned DESC, modifiedAt, id"
+            : " ORDER BY pinned DESC, modifiedAt DESC, id DESC"
         let rows = try query(sql, args) { stmt in
             let excerpt = string(stmt, 3).split(whereSeparator: \.isNewline)
                 .drop(while: { $0.trimmingCharacters(in: .whitespaces).isEmpty })
                 .dropFirst().joined(separator: " ")
             return NoteRow(id: sqlite3_column_int64(stmt, 0), uuid: string(stmt, 1),
                            title: string(stmt, 2), excerpt: excerpt, pinned: sqlite3_column_int(stmt, 4) != 0,
-                           modifiedAt: sqlite3_column_int64(stmt, 5), groupID: string(stmt, 6),
-                           deletionID: scope == .trash ? string(stmt, 7) : nil)
+                           modifiedAt: sqlite3_column_int64(stmt, 5), groupID: string(stmt, 6))
         }
-        guard byTitle else { return rows }
+        guard order == .title else { return rows }
         return rows.sorted { left, right in
             if left.pinned != right.pinned { return left.pinned }
             return left.title.localizedStandardCompare(right.title) == .orderedAscending
@@ -135,7 +141,7 @@ actor NoteTable {
     }
 
     func read(_ id: Int64) throws -> String {
-        let bodies = try query("SELECT body FROM notes WHERE id=? AND trash=0", [String(id)]) { string($0, 0) }
+        let bodies = try query("SELECT body FROM notes WHERE id=?", [String(id)]) { string($0, 0) }
         guard let body = bodies.first else { throw Failure.missing }
         return body
     }
@@ -149,7 +155,7 @@ actor NoteTable {
     }
 
     func save(id: Int64, title: String, body: String) throws {
-        try execute("UPDATE notes SET title=?,body=?,modifiedAt=max(modifiedAt+1,CAST(? AS INTEGER)) WHERE id=? AND trash=0",
+        try execute("UPDATE notes SET title=?,body=?,modifiedAt=max(modifiedAt+1,CAST(? AS INTEGER)) WHERE id=?",
                     [title, body, Self.now, String(id)], one: true)
     }
 
@@ -157,7 +163,7 @@ actor NoteTable {
         try change([id], action)
     }
 
-    // Keep each batch in one transaction, including the purge markers.
+    // Keep each batch in one transaction, including deletion records.
     func change(_ ids: [Int64], _ action: Change) throws {
         guard !ids.isEmpty, Set(ids).count == ids.count else { throw Failure.missing }
         if case .duplicate = action, ids.count != 1 { throw Failure.storage }
@@ -176,26 +182,22 @@ actor NoteTable {
         case .duplicate:
             try execute("""
                 INSERT INTO notes(uuid,title,body,modifiedAt,groupID)
-                SELECT ?,title,body,?,groupID FROM notes WHERE id=? AND trash=0
+                SELECT ?,title,body,?,groupID FROM notes WHERE id=?
                 """, [Self.uuid(), now, key], one: true)
         case .pin:
-            try execute(sql + "pinned=1-pinned WHERE id=? AND trash=0", [now, key], one: true)
-        case .trash:
-            try execute(sql + "trash=1,deletionID=? WHERE id=? AND trash=0", [now, Self.uuid(), key], one: true)
-        case .restore:
-            try execute(sql + "trash=0,deletionID=NULL WHERE id=? AND trash=1", [now, key], one: true)
+            try execute(sql + "pinned=1-pinned WHERE id=?", [now, key], one: true)
         case .move(let group):
             try execute("""
                 UPDATE notes SET modifiedAt=CASE WHEN groupID=? THEN modifiedAt
                     ELSE max(modifiedAt+1,CAST(? AS INTEGER)) END, groupID=?
-                WHERE id=? AND trash=0 AND (?='' OR EXISTS(SELECT 1 FROM groups WHERE id=?))
+                WHERE id=? AND (?='' OR EXISTS(SELECT 1 FROM groups WHERE id=?))
                 """, [group, now, group, key, group, group], one: true)
-        case .purge:
+        case .delete:
             try execute("""
                 INSERT INTO deletions SELECT ?, 'note', uuid, max(modifiedAt+1,CAST(? AS INTEGER))
-                FROM notes WHERE id=? AND trash=1
+                FROM notes WHERE id=?
                 """, [Self.uuid(), now, key], one: true)
-            try execute("DELETE FROM notes WHERE id=? AND trash=1", [key], one: true)
+            try execute("DELETE FROM notes WHERE id=?", [key], one: true)
         }
     }
 }

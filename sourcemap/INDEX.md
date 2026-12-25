@@ -7,10 +7,10 @@
 | 模块 | 职责 | 文件数 |
 | --- | --- | ---: |
 | [共享业务](#共享业务) | 文件命名、Markdown 分段和查找、日期模板、插件订阅与更新 | 7 |
-| [测试](#测试) | 共享层与桥接、Android 单元测试和模拟器数据库回归、Swift 存储回归 | 10 |
-| [安卓应用](#安卓应用) | 分组与回收站、编辑与查找、预览、自动保存、变更记录和笔记库导出 | 35 |
-| [苹果应用](#苹果应用) | SwiftUI 界面、本地存储、文件处理和系统集成 | 23 |
-| [鸿蒙应用](#鸿蒙应用) | ArkUI 界面、生命周期、系统服务和原生接口 | 29 |
+| [测试](#测试) | 共享层与桥接、Android 单元测试和模拟器数据库回归、Swift 存储回归 | 11 |
+| [安卓应用](#安卓应用) | 分组、置顶、多选与确认删除、编辑与预览、变更记录和笔记库导出 | 36 |
+| [苹果应用](#苹果应用) | SwiftUI 界面、本地存储、系统文件选择与 ZIP 导出 | 27 |
+| [鸿蒙应用](#鸿蒙应用) | ArkUI 界面、生命周期、文件选择与 ZIP 导出、原生接口 | 36 |
 | [鸿蒙共享层](#鸿蒙共享层) | Kotlin/Native 静态库、业务入口、ArkTS 桥接协议 | 4 |
 | [插件与语言](#插件与语言) | 离线插件目录与开发菜单文案，手机界面使用简体中文 | 2 |
 | [开发与分发](#开发与分发) | 构建入口、开发菜单、隔离验收和签名验证 | 25 |
@@ -36,6 +36,7 @@
 - [androidApp/src/test/kotlin/org/leafnote/mobile/data/NoteSummaryTest.kt](../androidApp/src/test/kotlin/org/leafnote/mobile/data/NoteSummaryTest.kt)
 - [androidApp/src/test/kotlin/org/leafnote/mobile/editor/DraftTest.kt](../androidApp/src/test/kotlin/org/leafnote/mobile/editor/DraftTest.kt)
 - [androidApp/src/test/kotlin/org/leafnote/mobile/ui/SegmentsTest.kt](../androidApp/src/test/kotlin/org/leafnote/mobile/ui/SegmentsTest.kt)
+- [ios/Tests/LibraryExportCheck.swift](../ios/Tests/LibraryExportCheck.swift)
 - [ios/Tests/StorageCheck.swift](../ios/Tests/StorageCheck.swift)
 - [shared/src/commonTest/kotlin/org/leafnote/mobile/core/CollectionRulesTest.kt](../shared/src/commonTest/kotlin/org/leafnote/mobile/core/CollectionRulesTest.kt)
 - [shared/src/commonTest/kotlin/org/leafnote/mobile/core/NotesTest.kt](../shared/src/commonTest/kotlin/org/leafnote/mobile/core/NotesTest.kt)
@@ -45,7 +46,7 @@
 
 ## 安卓应用
 
-分组与回收站、编辑与查找、预览、自动保存、变更记录和笔记库导出
+分组、置顶、多选与确认删除、编辑与预览、变更记录和笔记库导出
 
 - [androidApp/build.gradle.kts](../androidApp/build.gradle.kts)
 - [androidApp/src/main/AndroidManifest.xml](../androidApp/src/main/AndroidManifest.xml)
@@ -73,6 +74,7 @@
 - [androidApp/src/main/kotlin/org/leafnote/mobile/plugins/PluginPage.kt](../androidApp/src/main/kotlin/org/leafnote/mobile/plugins/PluginPage.kt)
 - [androidApp/src/main/kotlin/org/leafnote/mobile/plugins/Plugins.kt](../androidApp/src/main/kotlin/org/leafnote/mobile/plugins/Plugins.kt)
 - [androidApp/src/main/kotlin/org/leafnote/mobile/ui/Controls.kt](../androidApp/src/main/kotlin/org/leafnote/mobile/ui/Controls.kt)
+- [androidApp/src/main/kotlin/org/leafnote/mobile/ui/EdgeScrollbar.kt](../androidApp/src/main/kotlin/org/leafnote/mobile/ui/EdgeScrollbar.kt)
 - [androidApp/src/main/kotlin/org/leafnote/mobile/ui/EmptyState.kt](../androidApp/src/main/kotlin/org/leafnote/mobile/ui/EmptyState.kt)
 - [androidApp/src/main/kotlin/org/leafnote/mobile/ui/FontLoader.kt](../androidApp/src/main/kotlin/org/leafnote/mobile/ui/FontLoader.kt)
 - [androidApp/src/main/kotlin/org/leafnote/mobile/ui/FontSettings.kt](../androidApp/src/main/kotlin/org/leafnote/mobile/ui/FontSettings.kt)
@@ -85,11 +87,12 @@
 
 ## 苹果应用
 
-SwiftUI 界面、本地存储、文件处理和系统集成
+SwiftUI 界面、本地存储、系统文件选择与 ZIP 导出
 
 - [ios/Sources/Application.swift](../ios/Sources/Application.swift)
 - [ios/Sources/Design/Appearance.swift](../ios/Sources/Design/Appearance.swift)
 - [ios/Sources/Design/FontSettings.swift](../ios/Sources/Design/FontSettings.swift)
+- [ios/Sources/Design/LibraryExport.swift](../ios/Sources/Design/LibraryExport.swift)
 - [ios/Sources/Design/LicenseView.swift](../ios/Sources/Design/LicenseView.swift)
 - [ios/Sources/Design/NavigationFonts.swift](../ios/Sources/Design/NavigationFonts.swift)
 - [ios/Sources/Design/Segments.swift](../ios/Sources/Design/Segments.swift)
@@ -106,14 +109,17 @@ SwiftUI 界面、本地存储、文件处理和系统集成
 - [ios/Sources/Plugins/PluginCard.swift](../ios/Sources/Plugins/PluginCard.swift)
 - [ios/Sources/Plugins/PluginScreen.swift](../ios/Sources/Plugins/PluginScreen.swift)
 - [ios/Sources/Plugins/PluginStore.swift](../ios/Sources/Plugins/PluginStore.swift)
+- [ios/Sources/Storage/ExportLibrary.swift](../ios/Sources/Storage/ExportLibrary.swift)
 - [ios/Sources/Storage/Files.swift](../ios/Sources/Storage/Files.swift)
 - [ios/Sources/Storage/Groups.swift](../ios/Sources/Storage/Groups.swift)
+- [ios/Sources/Storage/LibraryArchive.swift](../ios/Sources/Storage/LibraryArchive.swift)
+- [ios/Sources/Storage/LibraryManifest.swift](../ios/Sources/Storage/LibraryManifest.swift)
 - [ios/Sources/Storage/NoteTable.swift](../ios/Sources/Storage/NoteTable.swift)
 - [ios/project.yml](../ios/project.yml)
 
 ## 鸿蒙应用
 
-ArkUI 界面、生命周期、系统服务和原生接口
+ArkUI 界面、生命周期、文件选择与 ZIP 导出、原生接口
 
 - [harmony/AppScope/app.json5](../harmony/AppScope/app.json5)
 - [harmony/entry/src/main/cpp/CMakeLists.txt](../harmony/entry/src/main/cpp/CMakeLists.txt)
@@ -125,10 +131,16 @@ ArkUI 界面、生命周期、系统服务和原生接口
 - [harmony/entry/src/main/ets/common/Files.ets](../harmony/entry/src/main/ets/common/Files.ets)
 - [harmony/entry/src/main/ets/common/FontSettings.ets](../harmony/entry/src/main/ets/common/FontSettings.ets)
 - [harmony/entry/src/main/ets/common/Fonts.ets](../harmony/entry/src/main/ets/common/Fonts.ets)
+- [harmony/entry/src/main/ets/common/LibraryArchive.ets](../harmony/entry/src/main/ets/common/LibraryArchive.ets)
+- [harmony/entry/src/main/ets/common/LibraryVersion.ets](../harmony/entry/src/main/ets/common/LibraryVersion.ets)
 - [harmony/entry/src/main/ets/common/Preferences.ets](../harmony/entry/src/main/ets/common/Preferences.ets)
 - [harmony/entry/src/main/ets/common/Rows.ets](../harmony/entry/src/main/ets/common/Rows.ets)
+- [harmony/entry/src/main/ets/common/SaveArchive.ets](../harmony/entry/src/main/ets/common/SaveArchive.ets)
 - [harmony/entry/src/main/ets/entryability/EntryAbility.ets](../harmony/entry/src/main/ets/entryability/EntryAbility.ets)
 - [harmony/entry/src/main/ets/notes/Editing.ets](../harmony/entry/src/main/ets/notes/Editing.ets)
+- [harmony/entry/src/main/ets/notes/ExportLibrary.ets](../harmony/entry/src/main/ets/notes/ExportLibrary.ets)
+- [harmony/entry/src/main/ets/notes/ExportNames.ets](../harmony/entry/src/main/ets/notes/ExportNames.ets)
+- [harmony/entry/src/main/ets/notes/ExportPanel.ets](../harmony/entry/src/main/ets/notes/ExportPanel.ets)
 - [harmony/entry/src/main/ets/notes/Find.ets](../harmony/entry/src/main/ets/notes/Find.ets)
 - [harmony/entry/src/main/ets/notes/GroupPanel.ets](../harmony/entry/src/main/ets/notes/GroupPanel.ets)
 - [harmony/entry/src/main/ets/notes/LibraryIndex.ets](../harmony/entry/src/main/ets/notes/LibraryIndex.ets)
@@ -136,6 +148,7 @@ ArkUI 界面、生命周期、系统服务和原生接口
 - [harmony/entry/src/main/ets/notes/Notebook.ets](../harmony/entry/src/main/ets/notes/Notebook.ets)
 - [harmony/entry/src/main/ets/notes/Preview.ets](../harmony/entry/src/main/ets/notes/Preview.ets)
 - [harmony/entry/src/main/ets/notes/SelectionBar.ets](../harmony/entry/src/main/ets/notes/SelectionBar.ets)
+- [harmony/entry/src/main/ets/notes/ShelfToolbar.ets](../harmony/entry/src/main/ets/notes/ShelfToolbar.ets)
 - [harmony/entry/src/main/ets/pages/Editor.ets](../harmony/entry/src/main/ets/pages/Editor.ets)
 - [harmony/entry/src/main/ets/pages/Index.ets](../harmony/entry/src/main/ets/pages/Index.ets)
 - [harmony/entry/src/main/ets/pages/License.ets](../harmony/entry/src/main/ets/pages/License.ets)

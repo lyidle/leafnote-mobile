@@ -19,12 +19,11 @@ import org.leafnote.mobile.ui.*
 
 @Composable
 fun Shelf(vm: NotesModel) {
-    val trash = vm.trash
-    var selected by remember(vm.scope) { mutableStateOf(emptySet<Long>()) }
+    var selected by remember(vm.scope, vm.query, vm.rows) { mutableStateOf(emptySet<Long>()) }
     val selecting = selected.isNotEmpty()
     var choosing by remember { mutableStateOf(false) }
     var moving by remember { mutableStateOf<List<Long>?>(null) }
-    var purge by remember { mutableStateOf<List<Long>?>(null) }
+    var removal by remember(vm.scope, vm.query, vm.rows) { mutableStateOf<List<Long>?>(null) }
     var export by remember { mutableStateOf(false) }
     val importer =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) {
@@ -67,21 +66,9 @@ fun Shelf(vm: NotesModel) {
                         }) {
                             Text(if (selected.size == vm.rows.size) "取消全选" else "全选")
                         }
-                        Action(
-                            if (trash) Symbol.Undo else Symbol.Folder,
-                            if (trash) "恢复" else "移至分组",
-                        ) {
-                            if (trash) {
-                                vm.actions.recycle(selected.toList(), false)
-                                selected = emptySet()
-                            } else moving = selected.toList()
-                        }
-                        Action(Symbol.Trash, if (trash) "永久删除" else "移至回收站") {
-                            if (trash) purge = selected.toList()
-                            else {
-                                vm.actions.recycle(selected.toList(), true)
-                                selected = emptySet()
-                            }
+                        Action(Symbol.Folder, "移至分组") { moving = selected.toList() }
+                        Action(Symbol.Trash, "永久删除", selected.isNotEmpty()) {
+                            removal = selected.toList()
                         }
                     }
                 } else {
@@ -123,18 +110,17 @@ fun Shelf(vm: NotesModel) {
                 Secondary("${vm.rows.size} 篇笔记", Modifier.weight(1f))
                 if (!selecting) NoteSort(vm)
             }
-            if (vm.loading || vm.opening || vm.exports.exportingLibrary)
+            if (vm.loading || vm.opening || vm.actions.changing || vm.exports.exportingLibrary)
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             if (vm.rows.isEmpty() && !vm.loading) {
                 val filtered = vm.query.isNotBlank()
                 EmptyState(
-                    if (trash) Symbol.Trash else Symbol.Note,
-                    if (filtered) "没有找到笔记" else if (trash) "回收站是空的" else "写下第一篇笔记",
-                    if (filtered) "试试其他关键词"
-                    else if (trash) "移到这里的笔记可以恢复" else "用 Markdown 记录，也可以导入本地文件。",
-                    if (filtered) "清空搜索" else if (trash) "返回笔记" else "新建笔记",
+                    Symbol.Note,
+                    if (filtered) "没有找到笔记" else "写下第一篇笔记",
+                    if (filtered) "试试其他关键词" else "用 Markdown 记录，也可以导入本地文件。",
+                    if (filtered) "清空搜索" else "新建笔记",
                 ) {
-                    if (filtered) vm.search("") else if (trash) vm.group(ALL_NOTES) else vm.blank()
+                    if (filtered) vm.search("") else vm.blank()
                 }
             } else {
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -148,6 +134,7 @@ fun Shelf(vm: NotesModel) {
                     LazyVerticalStaggeredGrid(
                         columns = StaggeredGridCells.Fixed(columns),
                         state = gridState,
+                        modifier = Modifier.fillMaxSize().edgeScrollbar(gridState, columns),
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 100.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalItemSpacing = 10.dp,
@@ -157,7 +144,6 @@ fun Shelf(vm: NotesModel) {
                             NoteCard(
                                 note,
                                 columns > 1,
-                                trash,
                                 selecting,
                                 checked,
                                 open = { vm.edit(note) },
@@ -168,8 +154,7 @@ fun Shelf(vm: NotesModel) {
                                 pin = { vm.actions.pin(note) },
                                 duplicate = { vm.actions.duplicate(note) },
                                 relocate = { moving = listOf(note.id) },
-                                recycle = { vm.actions.recycle(listOf(note.id), !trash) },
-                                purge = { purge = listOf(note.id) },
+                                delete = { removal = listOf(note.id) },
                                 modifier = Modifier.animateItem(),
                             )
                         }
@@ -178,7 +163,7 @@ fun Shelf(vm: NotesModel) {
             }
         }
         androidx.compose.animation.AnimatedVisibility(
-            !trash && !selecting && vm.rows.isNotEmpty(),
+            !selecting && vm.rows.isNotEmpty(),
             Modifier.align(Alignment.BottomEnd).padding(20.dp),
             enter = scaleIn() + fadeIn(),
             exit = scaleOut() + fadeOut(),
@@ -200,28 +185,39 @@ fun Shelf(vm: NotesModel) {
             moving = null
             selected = emptySet()
         }
-    purge?.let { ids ->
+    removal?.let { ids ->
+        val single = ids.singleOrNull()?.let { id -> vm.rows.find { it.id == id } }
+        if (ids.isEmpty() || (ids.size == 1 && single == null)) return@let
+        val subject = single?.let { "「${it.title}」" } ?: "${ids.size} 篇笔记"
         AlertDialog(
-            onDismissRequest = { purge = null },
-            title = { Text("永久删除 ${ids.size} 篇笔记？") },
-            text = { Text("永久删除后无法恢复。") },
+            onDismissRequest = { removal = null },
+            title = { Text("永久删除$subject？") },
+            text = { Text("此操作无法撤销。") },
             confirmButton = {
-                TextButton({
-                    vm.actions.delete(ids)
-                    purge = null
-                    selected = emptySet()
-                }) {
+                TextButton(
+                    onClick = {
+                        vm.actions.delete(ids)
+                        removal = null
+                        selected = emptySet()
+                    },
+                    enabled =
+                        vm.page == Page.Shelf &&
+                            vm.draft == null &&
+                            !vm.opening &&
+                            !vm.loading &&
+                            !vm.actions.changing,
+                ) {
                     Text("永久删除", color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = { TextButton({ purge = null }) { Text("取消") } },
+            dismissButton = { TextButton({ removal = null }) { Text("取消") } },
         )
     }
     if (export)
         AlertDialog(
             onDismissRequest = { export = false },
             title = { Text("导出笔记库") },
-            text = { Text("所有分组的笔记将保存为 ZIP 内的 Markdown 文件，附带分组和置顶信息。回收站内容不导出。解压后可以在电脑上打开笔记文件夹。") },
+            text = { Text("所有分组的笔记将保存为 ZIP 内的 Markdown 文件，附带分组和置顶信息。解压后可以在电脑上打开笔记文件夹。") },
             confirmButton = {
                 TextButton({
                     export = false

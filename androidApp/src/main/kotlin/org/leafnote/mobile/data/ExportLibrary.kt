@@ -24,7 +24,7 @@ fun Notebook.exportLibrary(output: OutputStream): Int = readableDatabase.atomic 
     writeArchive(output) {
         db.rawQuery(
                 """SELECT id,uid,title,group_id,modified,pinned FROM notes
-               WHERE deleted=0 ORDER BY pinned DESC,modified DESC,id DESC""",
+               ORDER BY pinned DESC,modified DESC,id DESC""",
                 null,
             )
             .use { rows ->

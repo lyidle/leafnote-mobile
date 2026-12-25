@@ -53,14 +53,6 @@ internal fun ShelfHeading(
                     enabled = !vm.exports.exportingLibrary && !vm.opening,
                     leadingIcon = { Mark(Symbol.Export, size = 19) },
                 )
-                DropdownMenuItem(
-                    { Text("回收站") },
-                    {
-                        menu = false
-                        vm.group(TRASH)
-                    },
-                    leadingIcon = { Mark(Symbol.Trash, size = 19) },
-                )
             }
         }
     }

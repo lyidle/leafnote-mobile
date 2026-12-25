@@ -28,7 +28,6 @@ struct GroupPanel: View {
                     }
                     Button { edit(nil) } label: { Label("新建分组", systemImage: "folder.badge.plus") }
                 }
-                Section { choice(.trash, "trash", library.summary.trash) }
             }
             .appNavigationTitle("笔记分组").navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -42,7 +41,7 @@ struct GroupPanel: View {
             .confirmationDialog("删除「\(target?.name ?? "")」？", isPresented: $deleting, titleVisibility: .visible) {
                 Button("删除分组", role: .destructive) { if let target { remove(target.id) } }
                 Button("取消", role: .cancel) {}
-            } message: { Text("保留所有笔记，移至未分类。回收站里的笔记仍可恢复。") }
+            } message: { Text("保留所有笔记，移至未分类。") }
             .report($error)
         }
     }

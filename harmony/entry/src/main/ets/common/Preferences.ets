@@ -17,7 +17,7 @@ export function restoreAppearance(ctx: common.UIAbilityContext): void {
   ctx.getApplicationContext().setColorMode(modes[value])
 }
 
-export async function saveOption(ctx: common.UIAbilityContext, key: string, value: boolean): Promise<void> {
+export async function saveOption(ctx: common.UIAbilityContext, key: string, value: boolean | number): Promise<void> {
   const prefs = interfaceStore(ctx)
   prefs.putSync(key, value)
   await prefs.flush()

@@ -60,7 +60,7 @@
     },
     {
       "name": "安卓应用",
-      "summary": "分组与回收站、编辑与查找、预览、自动保存、变更记录和笔记库导出",
+      "summary": "分组、置顶、多选与确认删除、编辑与预览、变更记录和笔记库导出",
       "prefixes": [
         "androidApp/src/main/",
         "androidApp/build.gradle.kts"
@@ -68,7 +68,7 @@
     },
     {
       "name": "苹果应用",
-      "summary": "SwiftUI 界面、本地存储、文件处理和系统集成",
+      "summary": "SwiftUI 界面、本地存储、系统文件选择与 ZIP 导出",
       "prefixes": [
         "ios/Sources/",
         "ios/project.yml"
@@ -76,7 +76,7 @@
     },
     {
       "name": "鸿蒙应用",
-      "summary": "ArkUI 界面、生命周期、系统服务和原生接口",
+      "summary": "ArkUI 界面、生命周期、文件选择与 ZIP 导出、原生接口",
       "prefixes": [
         "harmony/entry/src/main/",
         "harmony/AppScope/"

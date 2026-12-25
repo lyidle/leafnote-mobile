@@ -11,7 +11,12 @@ object CollectionRules {
 
     fun name(input: String): String? =
         input.trim().takeIf {
-            it.length in 1..64 && !it.endsWith('.') && it.none(::forbidden) && !reserved(it)
+            it.length in 1..64 &&
+                it != "全部笔记" &&
+                it != "未分类" &&
+                !it.endsWith('.') &&
+                it.none(::forbidden) &&
+                !reserved(it)
         }
 
     internal fun forbidden(c: Char) = c.isISOControl() || c in invalid

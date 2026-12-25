@@ -1,9 +1,10 @@
 import { fileIo as fs } from '@kit.CoreFileKit'
 import { request } from '../common/Core'
-import { atomicWrite, read } from '../common/Files'
-import { ALL, TRASH, commit, Deletion, LibraryIndex, loadIndex, Note, NoteGroup, uuid } from './LibraryIndex'
+import { atomicWrite, read, readDocument } from '../common/Files'
+import { ALL, commit, Deletion, LibraryIndex, loadIndex, Note, NoteGroup, NoteOrder, notePath, NOTE_LIMIT, uuid,
+  validId } from './LibraryIndex'
 
-export const NOTE_LIMIT: number = 2 * 1024 * 1024
+export { NOTE_LIMIT } from './LibraryIndex'
 
 export class Notebook {
   private root: string
@@ -15,10 +16,17 @@ export class Notebook {
   }
 
   private path(id: string, alternate: boolean): string {
-    if (!/^[0-9a-fA-F-]{36}$/.test(id)) {
-      throw new Error('无效笔记')
+    return notePath(this.root, id, alternate)
+  }
+
+  private newId(catalog: LibraryIndex): string {
+    const id = uuid()
+    if (catalog.notes.some((row: Note) => row.id === id) ||
+      catalog.deletions.some((event: Deletion) => event.targetId === id) ||
+      fs.accessSync(this.path(id, false)) || fs.accessSync(this.path(id, true))) {
+      throw new Error('笔记标识冲突')
     }
-    return this.root + '/' + id + (alternate ? '.alt.md' : '.md')
+    return id
   }
 
   private cleaning: boolean = false
@@ -26,7 +34,14 @@ export class Notebook {
 
   catalog(): LibraryIndex {
     const catalog = loadIndex(this.index)
-    if (!this.cleaning && catalog.pendingPurges.length > 0) {
+    this.scheduleCleanup(catalog)
+    return catalog
+  }
+
+  private scheduleCleanup(catalog: LibraryIndex): void {
+    if (this.cleaning) {
+      this.queued = this.queued || catalog.pendingPurges.length > 0
+    } else if (catalog.pendingPurges.length > 0) {
       this.cleaning = true
       this.cleanup(catalog).finally(() => {
         this.cleaning = false
@@ -40,15 +55,20 @@ export class Notebook {
         }
       })
     }
-    return catalog
   }
 
   // Remove files only after their deletion records are durable. Failed work stays queued.
   private async cleanup(snapshot: LibraryIndex): Promise<void> {
-    const live = new Set<string>(snapshot.notes.map((note: Note) => note.id))
+    const live = new Set<string>(snapshot.notes.map((note: Note) => note.id.toLowerCase()))
+    const removed = new Set<string>()
+    for (const event of snapshot.deletions) {
+      if (event.kind === 'note') {
+        removed.add(event.targetId)
+      }
+    }
     const completed = new Set<string>()
-    for (const id of snapshot.pendingPurges.slice()) {
-      if (live.has(id)) {
+    for (const id of snapshot.pendingPurges) {
+      if (!validId(id) || live.has(id.toLowerCase()) || !removed.has(id)) {
         continue
       }
       try {
@@ -70,13 +90,13 @@ export class Notebook {
       // Other edits may have committed during the asynchronous file operations.
       const latest = loadIndex(this.index)
       latest.pendingPurges = latest.pendingPurges.filter((id: string) => !completed.has(id))
-      commit(this.index, latest)
+      commit(this.index, latest, false)
     } catch (e) {
       return
     }
   }
 
-  async list(catalog: LibraryIndex, query: string, scope: string, byTitle: boolean,
+  async list(catalog: LibraryIndex, query: string, scope: string, order: NoteOrder,
     cancelled: () => boolean): Promise<Note[]> {
     const key = query.trim().toLowerCase()
     const results: Note[] = []
@@ -84,11 +104,11 @@ export class Notebook {
       if (cancelled()) {
         return []
       }
-      if (row.trash !== (scope === TRASH) || (scope !== TRASH && scope !== ALL && row.groupId !== scope)) {
+      if (scope !== ALL && row.groupId !== scope) {
         continue
       }
       if (key && !row.title.toLowerCase().includes(key) && !row.excerpt.toLowerCase().includes(key)) {
-        const text = await fs.readText(this.path(row.id, row.alternate))
+        const text = await readDocument(this.path(row.id, row.alternate), NOTE_LIMIT)
         if (!text.toLowerCase().includes(key)) {
           continue
         }
@@ -99,14 +119,15 @@ export class Notebook {
       if (left.pinned !== right.pinned) {
         return left.pinned ? -1 : 1
       }
-      const order = byTitle ? left.title.localeCompare(right.title) : 0
-      return order || right.modifiedAt - left.modifiedAt || left.id.localeCompare(right.id)
+      const title = order === NoteOrder.Title ? left.title.localeCompare(right.title) : 0
+      const date = order === NoteOrder.Oldest ? left.modifiedAt - right.modifiedAt : right.modifiedAt - left.modifiedAt
+      return title || date || left.id.localeCompare(right.id)
     })
   }
 
   body(id: string): string {
-    const note = this.catalog().notes.find((row: Note) => row.id === id)
-    if (!note || note.trash) {
+    const note = loadIndex(this.index).notes.find((row: Note) => row.id === id)
+    if (!note) {
       throw new Error('找不到笔记')
     }
     return read(this.path(id, note.alternate), NOTE_LIMIT)
@@ -116,19 +137,16 @@ export class Notebook {
     if (request('valid', raw) !== '1') {
       throw new Error('笔记不能超过 2 MiB')
     }
-    const catalog = this.catalog()
+    const catalog = loadIndex(this.index)
     let note = catalog.notes.find((row: Note) => row.id === id)
     if (!note) {
       if (id || (groupId && !catalog.groups.some((group: NoteGroup) => group.id === groupId))) {
         throw new Error('找不到笔记或分组')
       }
       note = new Note()
-      note.id = uuid()
+      note.id = this.newId(catalog)
       note.groupId = groupId
       catalog.notes.push(note)
-    }
-    if (note.trash) {
-      throw new Error('请先恢复笔记')
     }
     const clean = request('open', raw).trimStart()
     note.title = request('title', clean)
@@ -157,21 +175,18 @@ export class Notebook {
   }
 
   duplicate(id: string): void {
-    const catalog = this.catalog()
+    const catalog = loadIndex(this.index)
     const source = catalog.notes.find((row: Note) => row.id === id)
-    if (!source || source.trash) {
+    if (!source) {
       throw new Error('无法复制笔记')
     }
     const copy = new Note()
-    copy.id = uuid()
+    copy.id = this.newId(catalog)
     copy.modifiedAt = Date.now()
     copy.title = source.title
     copy.excerpt = source.excerpt
     copy.groupId = source.groupId
     const path = this.path(copy.id, false)
-    if (fs.accessSync(path) || catalog.notes.some((row: Note) => row.id === copy.id)) {
-      throw new Error('笔记标识冲突')
-    }
     try {
       fs.copyFileSync(this.path(source.id, source.alternate), path)
       catalog.notes.push(copy)
@@ -185,12 +200,11 @@ export class Notebook {
   }
 
   update(ids: string[], operation: string, groupId: string = ''): void {
-    const catalog = this.catalog()
+    const catalog = loadIndex(this.index)
     const selected = new Set<string>(ids)
     const targets = catalog.notes.filter((note: Note) => selected.has(note.id))
-    const trash = operation === 'delete' || operation === 'restore'
     if (!ids.length || selected.size !== ids.length || targets.length !== ids.length ||
-      targets.some((row: Note) => row.trash !== trash)) {
+      new Set<string>(targets.map((row: Note) => row.id)).size !== selected.size) {
       throw new Error('笔记状态已变化')
     }
     if (operation === 'move' && groupId && !catalog.groups.some((group: NoteGroup) => group.id === groupId)) {
@@ -200,12 +214,6 @@ export class Notebook {
     for (const target of targets) {
       if (operation === 'pin') {
         target.pinned = !target.pinned
-      } else if (operation === 'trash') {
-        target.trash = true
-        target.deletionId = uuid()
-      } else if (operation === 'restore') {
-        target.trash = false
-        target.deletionId = ''
       } else if (operation === 'move') {
         if (target.groupId === groupId) {
           continue
@@ -224,18 +232,18 @@ export class Notebook {
       catalog.notes = catalog.notes.filter((note: Note) => !selected.has(note.id))
     }
     commit(this.index, catalog)
-    if (operation === 'delete' && this.cleaning) {
-      this.queued = true
+    if (operation === 'delete') {
+      this.scheduleCleanup(catalog)
     }
   }
 
   saveGroup(id: string, name: string): string {
-    const catalog = this.catalog()
+    const catalog = loadIndex(this.index)
     const value = name.trim()
     const stem = value.split('.')[0].trimEnd().toUpperCase()
     if (!value || value.length > 64 || value.endsWith('.') || /[\x00-\x1f\x7f-\x9f\\/:*?"<>|]/.test(value) ||
-      /^(CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|COM[1-9]|LPT[1-9])$/.test(stem) ||
-      ['全部笔记', '回收站', '未分类'].includes(value) || catalog.groups.some((other: NoteGroup) =>
+      /^(CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|COM[1-9¹²³]|LPT[1-9¹²³])$/.test(stem) ||
+      ['全部笔记', '未分类'].includes(value) || catalog.groups.some((other: NoteGroup) =>
       other.id !== id && other.name.toLowerCase() === value.toLowerCase())) {
       throw new Error('请输入 1 到 64 个字符，避免重名、保留名称和文件名禁用符号')
     }
@@ -253,7 +261,7 @@ export class Notebook {
   }
 
   removeGroup(id: string): void {
-    const catalog = this.catalog()
+    const catalog = loadIndex(this.index)
     const pos = catalog.groups.findIndex((group: NoteGroup) => group.id === id)
     if (pos < 0) {
       throw new Error('找不到分组')

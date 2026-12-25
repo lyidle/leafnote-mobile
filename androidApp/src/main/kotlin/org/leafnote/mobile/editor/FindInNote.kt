@@ -18,6 +18,7 @@ import org.leafnote.mobile.ui.*
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun FindInNote(body: String, dismiss: () -> Unit, select: (TextRange) -> Unit) {
+    val scroll = rememberLazyListState()
     var term by remember { mutableStateOf("") }
     val request = remember { FocusRequester() }
     val colors = MaterialTheme.colorScheme
@@ -33,11 +34,11 @@ internal fun FindInNote(body: String, dismiss: () -> Unit, select: (TextRange) -
         dismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
+        Column(Modifier.fillMaxWidth()) {
             OutlinedTextField(
                 term,
                 { term = it.take(160) },
-                Modifier.fillMaxWidth().focusRequester(request),
+                Modifier.fillMaxWidth().padding(horizontal = 18.dp).focusRequester(request),
                 singleLine = true,
                 label = { Text("笔记内查找") },
                 leadingIcon = { Mark(Symbol.Search) },
@@ -51,11 +52,12 @@ internal fun FindInNote(body: String, dismiss: () -> Unit, select: (TextRange) -
                     hits.size > NoteFind.LIMIT -> "仅显示前 ${NoteFind.LIMIT} 处，输入更多文字缩小范围"
                     else -> "共 ${hits.size} 处，点按结果定位到正文"
                 },
-                Modifier.padding(vertical = 12.dp),
+                Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
             )
             LazyColumn(
-                Modifier.fillMaxWidth().weight(1f, fill = false),
-                contentPadding = PaddingValues(bottom = 18.dp),
+                Modifier.fillMaxWidth().weight(1f, fill = false).edgeScrollbar(scroll),
+                state = scroll,
+                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 18.dp),
             ) {
                 items(hits.take(NoteFind.LIMIT), key = { it.offset }) { hit ->
                     val text = buildAnnotatedString {

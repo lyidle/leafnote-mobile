@@ -170,7 +170,7 @@ struct Editor {
           } })
         }.layoutWeight(1)
         Action({ text: '导出', tap: () => this.exportNote() }).enabled(this.ready)
-      }.width('100%')
+      }.width('100%').padding({ left: 12, right: 12 })
       if (this.finding) {
         Row({ space: 4 }) {
           TextInput({ text: this.term, placeholder: '笔记内查找' }).maxLength(160)
@@ -179,13 +179,13 @@ struct Editor {
             .onChange((text: string) => this.term = text).onSubmit(() => this.locate(true))
           Action({ text: '上一处', tap: () => this.locate(false) }).enabled(this.term.length > 0)
           Action({ text: '下一处', tap: () => this.locate(true) }).enabled(this.term.length > 0)
-        }.width('100%').transition(TransitionEffect.OPACITY)
+        }.width('100%').padding({ left: 12, right: 12 }).transition(TransitionEffect.OPACITY)
       }
       Stack() {
         if (this.ready && this.mode === 0) {
           TextArea({ text: this.body, placeholder: '写点什么…', controller: this.controller })
             .fontFamily(this.uiFont).placeholderFont({ family: this.uiFont }).enablePreviewText(false).id('leafnote-body')
-            .fontSize(17).fontColor($r('app.color.ink')).height('100%')
+            .fontSize(17).fontColor($r('app.color.ink')).width('100%').height('100%').barState(BarState.Auto)
             .backgroundColor($r('app.color.surface')).padding(16)
             .onTextSelectionChange((start: number, end: number) => {
               this.start = start
@@ -207,7 +207,7 @@ struct Editor {
                 .onClick(() => this.edit(this.snapshot().format(tool)))
             }, (tool: string) => tool)
           }
-        }.scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off).width('100%').align(Alignment.Start)
+        }.padding({ left: 12, right: 12 }).scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off).width('100%').align(Alignment.Start)
       }
       Row({ space: 6 }) {
         Action({ text: '撤销', tap: () => this.step(false) }).enabled(this.canUndo)
@@ -219,10 +219,10 @@ struct Editor {
               this.mode = 0
             }
           })
-        } }).enabled(this.ready && this.body.length > 0)
+        } }).enabled(this.ready && (this.finding || this.body.length > 0))
         Text(this.status).fontFamily(this.uiFont).fontColor($r('app.color.sub')).fontSize(13).layoutWeight(1)
           .textAlign(TextAlign.End).onClick(() => this.save()).accessibilityDescription('立即保存')
-      }.width('100%')
-    }.width('100%').height('100%').padding(12).backgroundColor($r('app.color.paper'))
+      }.width('100%').padding({ left: 12, right: 12 })
+    }.width('100%').height('100%').padding({ top: 12, bottom: 12 }).backgroundColor($r('app.color.paper'))
   }
 }

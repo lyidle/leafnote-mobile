@@ -5,6 +5,7 @@ struct Shelf: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
     @Environment(\.dynamicTypeSize) private var size
     @State private var importing = false
+    @State private var exporting = false
     @State private var groups = false
     @State private var removal: Removal?
     @AppStorage("cards") private var cards = true
@@ -24,12 +25,12 @@ struct Shelf: View {
             .animation(reduce ? nil : .easeInOut(duration: 0.16), value: library.selecting)
             .disabled(library.changing || library.opening)
             .overlay(alignment: .top) {
-                if library.changing { ProgressView().accessibilityLabel("正在整理笔记") }
+                if library.changing || library.opening { ProgressView().accessibilityLabel("正在处理笔记") }
             }
             .padding(.top, 8)
             .background(Color(uiColor: .systemGroupedBackground))
             .overlay(alignment: .bottomTrailing) {
-                if !library.trash && !library.selecting {
+                if !library.selecting {
                     Button { library.open() } label: {
                         Image(systemName: "plus").font(.system(size: 25, weight: .medium))
                             .foregroundStyle(Color(uiColor: .systemBackground))
@@ -39,13 +40,13 @@ struct Shelf: View {
                 }
             }
             .overlay(alignment: .bottom) {
-                if let notice = library.copyNotice {
-                    Text("已创建副本").appFont(.subheadline).padding(.horizontal, 16).padding(.vertical, 10)
+                if let notice = library.notice {
+                    Text(verbatim: notice).appFont(.subheadline).padding(.horizontal, 16).padding(.vertical, 10)
                         .background(.regularMaterial, in: Capsule()).padding(.bottom, 28)
                         .allowsHitTesting(false)
                         .task(id: notice) {
                             do { try await Task.sleep(nanoseconds: 1_600_000_000) } catch { return }
-                            if library.copyNotice == notice { library.copyNotice = nil }
+                            if library.notice == notice { library.notice = nil }
                         }
                 }
             }
@@ -59,20 +60,28 @@ struct Shelf: View {
                 }
             }
             .sheet(isPresented: $groups) { GroupPanel().presentationDetents([.medium, .large]) }
-            .fileImporter(isPresented: $importing, allowedContentTypes: MarkdownFile.readableContentTypes) { result in
+            .fileImporter(isPresented: $importing, allowedContentTypes: MarkdownFile.readableContentTypes,
+                          allowsMultipleSelection: true) { result in
                 switch result {
-                case .success(let url): library.open(file: url)
+                case .success(let urls): library.importFiles(urls)
                 case .failure: library.error = "无法访问所选文件。"
                 }
             }
             .confirmationDialog(removal?.question ?? "", isPresented: Binding(get: { removal != nil },
                                 set: { if !$0 { removal = nil } }), titleVisibility: .visible, presenting: removal) { item in
-                Button(item.action, role: .destructive) { library.change(item.ids, item.purge ? .purge : .trash) }
+                Button("永久删除", role: .destructive) { library.change(item.ids, .delete) }
                 Button("取消", role: .cancel) {}
-            } message: { item in
-                Text(item.purge ? "删除后无法恢复。" : "可在回收站中恢复。")
+            } message: { _ in
+                Text("此操作无法撤销。")
             }
-        }.report($library.error)
+        }
+        .modifier(LibraryExport(
+            confirming: $exporting, notice: $library.notice, error: $library.error, title: "导出笔记库",
+            detail: "所有分组的笔记将保存为 ZIP 内的 Markdown 文件，附带分组和置顶信息。解压后可以在电脑上打开笔记文件夹。",
+            prepare: { try await library.db.exportLibrary() },
+            success: { "已导出 \($0) 篇 Markdown 笔记" }
+        ))
+        .report($library.error)
     }
 
     private var header: some View {
@@ -91,16 +100,22 @@ struct Shelf: View {
             Menu {
                 Button { library.beginSelection() } label: { Label("多选", systemImage: "checkmark.circle") }
                     .disabled(!library.canOrganize)
-                Picker("排序", selection: $library.byTitle) {
-                    Text("修改日期优先").tag(false)
-                    Text("按标题排序").tag(true)
+                Picker("排序", selection: $library.order) {
+                    ForEach(NoteOrder.allCases, id: \.self) { order in
+                        Text(order.rawValue).tag(order)
+                    }
                 }.pickerStyle(.inline)
                 Button { importing = true } label: { Label("导入文件", systemImage: "square.and.arrow.down") }
+                Button {
+                    if library.drafts.isEmpty { exporting = true }
+                    else { library.error = "还有未保存的笔记，请先保存后再导出。" }
+                } label: { Label("导出笔记库", systemImage: "square.and.arrow.up") }
+                    .disabled(library.loading)
                 Button { library.path.append(.plugins) } label: { Label("插件模板", systemImage: "puzzlepiece.extension") }
                 Button { library.path.append(.settings) } label: { Label("设置", systemImage: "gearshape") }
             } label: {
                 Image(systemName: "ellipsis.circle").frame(width: 44, height: 44)
-            }.accessibilityLabel("更多")
+            }.accessibilityLabel("更多操作")
         }.buttonStyle(.plain)
     }
 
@@ -124,8 +139,6 @@ struct Shelf: View {
             ScrollView {
                 if !library.query.isEmpty {
                     EmptyState(symbol: "magnifyingglass", title: "没有匹配的笔记", detail: "换个关键词试试。")
-                } else if library.trash {
-                    EmptyState(symbol: "trash", title: "回收站为空", detail: "删除的笔记会保留在这里。")
                 } else {
                     EmptyState(symbol: "doc.text", title: "写下第一篇笔记", detail: "点右下角加号，或导入 Markdown 文件。")
                     Button("导入文件") { importing = true }.buttonStyle(.bordered)
@@ -143,7 +156,7 @@ struct Shelf: View {
                                                 Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
                                 .contextMenu { if !library.selecting { actions(row) } }
                         }
-                    }.padding(.horizontal).padding(.bottom, library.trash ? 20 : 96)
+                    }.padding(.horizontal).padding(.bottom, library.selecting ? 20 : 96)
                 }
                 .scrollDismissesKeyboard(.immediately)
                 .animation(reduce ? nil : .easeInOut(duration: 0.18), value: cards)
@@ -155,7 +168,6 @@ struct Shelf: View {
         VStack(alignment: .leading, spacing: 2) {
             Button {
                 if library.selecting { library.toggle(row.id) }
-                else if library.trash { library.beginSelection(row.id) }
                 else { library.open(row.id) }
             } label: {
                 VStack(alignment: .leading, spacing: 8) {
@@ -169,7 +181,6 @@ struct Shelf: View {
                     if !row.excerpt.isEmpty {
                         Text(verbatim: row.excerpt).appFont(.subheadline).foregroundStyle(.secondary).lineLimit(cards ? 3 : 2)
                     }
-                    if library.trash && !library.selecting { Text("点按选择").appFont(.caption).foregroundStyle(Color.accentInk) }
                 }.frame(maxWidth: .infinity, minHeight: cards ? 92 : 36, alignment: .topLeading).contentShape(Rectangle())
             }.buttonStyle(.plain)
             HStack(spacing: 0) {
@@ -192,22 +203,15 @@ struct Shelf: View {
 
     @ViewBuilder private func actions(_ row: NoteRow) -> some View {
         Button("多选") { library.beginSelection(row.id) }
-        if library.trash {
-            Button("恢复") { library.change([row.id], .restore) }
-            Button("永久删除", role: .destructive) {
-                removal = Removal(ids: [row.id], purge: true, title: row.title)
+        Button(row.pinned ? "取消置顶" : "置顶") { library.change([row.id], .pin) }
+        Button("创建副本") { library.change([row.id], .duplicate) }
+        Menu("移到分组") {
+            Button("未分类") { library.change([row.id], .move("")) }.disabled(row.groupID.isEmpty)
+            ForEach(library.summary.groups) { group in
+                Button(group.name) { library.change([row.id], .move(group.id)) }.disabled(group.id == row.groupID)
             }
-        } else {
-            Button(row.pinned ? "取消置顶" : "置顶") { library.change([row.id], .pin) }
-            Button("创建副本") { library.change([row.id], .duplicate) }
-            Menu("移到分组") {
-                Button("未分类") { library.change([row.id], .move("")) }.disabled(row.groupID.isEmpty)
-                ForEach(library.summary.groups) { group in
-                    Button(group.name) { library.change([row.id], .move(group.id)) }.disabled(group.id == row.groupID)
-                }
-                Button("管理分组") { groups = true }
-            }
-            Button("移到回收站", role: .destructive) { removal = Removal(ids: [row.id], purge: false, title: row.title) }
+            Button("管理分组") { groups = true }
         }
+        Button("永久删除", role: .destructive) { removal = Removal(ids: [row.id], title: row.title) }
     }
 }

@@ -20,12 +20,7 @@ internal fun GroupPicker(vm: NotesModel, move: List<Long>?, dismiss: () -> Unit)
     var editing by remember { mutableStateOf<NotebookGroup?>(null) }
     var adding by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<NotebookGroup?>(null) }
-    val userGroups = vm.shelf.groups.filterNot { it.id in listOf(ALL_NOTES, UNGROUPED, TRASH) }
-    val choices =
-        listOfNotNull(
-            vm.shelf.groups.find { it.id == ALL_NOTES && move == null },
-            vm.shelf.groups.find { it.id == UNGROUPED },
-        ) + userGroups + vm.shelf.groups.filter { it.id == TRASH && move == null }
+    val choices = vm.shelf.groups.filter { move == null || it.id != ALL_NOTES }
     ModalBottomSheet(
         dismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -45,16 +40,17 @@ internal fun GroupPicker(vm: NotesModel, move: List<Long>?, dismiss: () -> Unit)
                 Text("新建分组")
             }
         }
+        val scroll = rememberLazyListState()
         LazyColumn(
-            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 26.dp)
+            modifier = Modifier.fillMaxWidth().edgeScrollbar(scroll),
+            state = scroll,
+            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 26.dp),
         ) {
             items(choices, key = { it.id }) { group ->
-                val builtin = group.id in listOf(ALL_NOTES, UNGROUPED, TRASH)
+                val builtin = group.id == ALL_NOTES || group.id == UNGROUPED
                 val color = MaterialTheme.colorScheme
                 var menu by remember { mutableStateOf(false) }
                 val selected = move == null && vm.scope == group.id
-                if (group.id == TRASH)
-                    HorizontalDivider(Modifier.padding(10.dp), color = color.outlineVariant)
                 Surface(
                     onClick = {
                         if (move == null) vm.group(group.id)
@@ -76,7 +72,6 @@ internal fun GroupPicker(vm: NotesModel, move: List<Long>?, dismiss: () -> Unit)
                         Mark(
                             when (group.id) {
                                 ALL_NOTES -> Symbol.Note
-                                TRASH -> Symbol.Trash
                                 else -> Symbol.Folder
                             },
                             if (selected) color.primary else color.onSurfaceVariant,

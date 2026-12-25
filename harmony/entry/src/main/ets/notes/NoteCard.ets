@@ -9,6 +9,7 @@ export struct NoteCard {
   note: Note = new Note()
   actions: MenuElement[] = []
   open: () => void = () => {}
+  select: () => void = () => {}
 
   build() {
     Column({ space: 6 }) {
@@ -17,13 +18,14 @@ export struct NoteCard {
           .fontColor(this.note.pinned ? $r('app.color.primary') : $r('app.color.ink'))
           .fontWeight(FontWeight.Bold).fontSize(18).maxLines(this.cards ? 2 : 1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
-        if (this.note.excerpt || this.note.trash) {
-          Text(this.note.trash && !this.selecting ? '点按选择  ' + this.note.excerpt : this.note.excerpt)
+        if (this.note.excerpt) {
+          Text(this.note.excerpt)
             .fontFamily(this.uiFont).maxLines(this.cards ? 3 : 2).fontSize(14).fontColor($r('app.color.sub'))
             .textOverflow({ overflow: TextOverflow.Ellipsis })
         }
       }.alignItems(HorizontalAlign.Start).width('100%').constraintSize({ minHeight: this.cards ? 94 : 40 })
         .focusable(true).accessibilityGroup(true).onClick(this.open)
+        .gesture(LongPressGesture().onAction(this.select))
       Row() {
         Text(new Date(this.note.modifiedAt).toLocaleDateString()).fontFamily(this.uiFont).fontColor($r('app.color.sub'))
           .minFontSize(10).maxFontSize(13).maxLines(1).layoutWeight(1)

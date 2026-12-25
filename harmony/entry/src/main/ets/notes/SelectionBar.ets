@@ -5,7 +5,6 @@ export struct SelectionBar {
   @StorageProp('uiFont') uiFont: string = ''
   @Prop total: number = 0
   @Prop count: number = 0
-  @Prop trash: boolean = false
   cancel: () => void = () => {}
   toggleAll: () => void = () => {}
   organize: () => void = () => {}
@@ -22,10 +21,10 @@ export struct SelectionBar {
           .accessibilityDescription('仅限当前筛选结果')
       }.width('100%')
       Row() {
-        Action({ text: this.trash ? '恢复' : '移到分组', tap: this.organize })
+        Action({ text: '移到分组', tap: this.organize })
         Blank()
-        Action({ text: this.trash ? '永久删除' : '移到回收站', danger: true, tap: this.remove })
+        Action({ text: '永久删除', danger: true, tap: this.remove })
       }.width('100%').enabled(this.count > 0).opacity(this.count > 0 ? 1 : 0.45)
-    }.width('100%').padding({ top: 8, bottom: 8 })
+    }.width('100%').padding({ left: 12, right: 12, top: 8, bottom: 8 })
   }
 }

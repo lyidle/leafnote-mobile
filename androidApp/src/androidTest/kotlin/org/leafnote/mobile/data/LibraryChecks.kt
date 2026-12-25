@@ -20,10 +20,10 @@ class LibraryChecks : Instrumentation() {
         start()
     }
 
-    private fun withDatabase(name: String, block: (Notebook) -> Unit) {
+    private fun <T> withDatabase(name: String, block: (Notebook) -> T): T {
         val db = Notebook(targetContext, name)
         try {
-            block(db)
+            return block(db)
         } finally {
             db.close()
         }
@@ -34,6 +34,7 @@ class LibraryChecks : Instrumentation() {
         val results = Bundle()
         val outcome = runCatching {
             check(targetContext.packageName.endsWith(".dev"))
+            verifyUpgrade()
             withDatabase(name) { db -> verify(db) }
             withDatabase(name) { db ->
                 check(db.readableDatabase.value("PRAGMA integrity_check") == "ok")
@@ -110,6 +111,46 @@ class LibraryChecks : Instrumentation() {
         check(db.shelf(folder, "new note", NoteOrder.Latest).rows.size == 1)
     }
 
+    private fun verifyUpgrade() {
+        val name = "upgrade-${UUID.randomUUID()}.db"
+        // Reproduce the previous on-disk columns with both live and removed rows.
+        val before =
+            withDatabase(name) { db ->
+                val folder = db.saveGroup(null, "原分组")
+                db.create("原笔记", folder)
+                db.create("已移除", null)
+                val sql = db.writableDatabase
+                sql.execSQL("ALTER TABLE notes ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0")
+                sql.execSQL("UPDATE notes SET deleted=2 WHERE id=2")
+                sql.version = 2
+                sql.value("SELECT id FROM library_identity") to
+                    sql.value("SELECT uid FROM notes WHERE id=1")
+            }
+        // An unknown marker must abort the entire upgrade without removing any rows.
+        check(runCatching { withDatabase(name) { it.readableDatabase } }.isFailure)
+        targetContext.openOrCreateDatabase(name, 0, null).use { sql ->
+            check(sql.version == 2 && sql.value("SELECT count(*) FROM notes") == "2")
+            sql.execSQL("UPDATE notes SET deleted=1 WHERE id=2")
+        }
+        var revision = ""
+        repeat(2) {
+            withDatabase(name) { db ->
+                val sql = db.readableDatabase
+                val row = db.shelf(ALL_NOTES, "", NoteOrder.Latest).rows.single()
+                check(row.id == 1L && row.group == "原分组" && db.read(row.id) == "原笔记")
+                check(sql.value("SELECT id FROM library_identity") == before.first)
+                check(sql.value("SELECT uid FROM notes") == before.second)
+                check(sql.value("SELECT count(*) FROM changes WHERE removed=1") == "1")
+                sql.rawQuery("PRAGMA table_info(notes)", null).use { columns ->
+                    while (columns.moveToNext()) check(columns.getString(1) != "deleted")
+                }
+                val current = sql.value("SELECT max(revision) FROM changes")
+                if (it == 0) revision = current else check(current == revision)
+            }
+        }
+        check(targetContext.deleteDatabase(name))
+    }
+
     private fun verify(db: Notebook) {
         val sql = db.writableDatabase
         val id = db.create("删除样本", null)
@@ -126,9 +167,11 @@ class LibraryChecks : Instrumentation() {
         db.pin(note)
         val copy = db.copy(id, folder)
         val extra = db.create("# 额外", null)
-        val trash = db.create("不应出现", null)
-        db.trash(listOf(trash), true)
-        check(db.shelf(TRASH, "", NoteOrder.Latest).rows.single().id == trash)
+        val removed = db.create("不应出现", null)
+        val removedUid = sql.value("SELECT uid FROM notes WHERE id=$removed")
+        db.delete(listOf(removed))
+        check(runCatching { db.read(removed) }.isFailure)
+        check(sql.value("SELECT removed FROM changes WHERE uid='$removedUid'") == "1")
         val original = sql.value("SELECT max(revision) FROM changes")
         check(runCatching { db.move(listOf(id, Long.MAX_VALUE), null) }.isFailure)
         check(sql.value("SELECT max(revision) FROM changes") == original)
@@ -141,14 +184,16 @@ class LibraryChecks : Instrumentation() {
         check(parts.getValue(first.getString("file")) == raw)
         check(parts.values.none { it.contains("不应出现") })
         check(parts.values.count { it == raw } == 2)
-        db.trash(listOf(trash), false)
-        db.trash(listOf(extra, copy), true)
+        check(runCatching { db.delete(listOf(extra, removed)) }.isFailure)
+        check(sql.value("SELECT max(revision) FROM changes") == original)
+        check(db.read(extra) == "# 额外")
         db.delete(listOf(extra, copy))
         db.removeGroup(folder)
-        check(db.shelf(UNGROUPED, "", NoteOrder.Latest).rows.size == 2)
+        check(db.shelf(UNGROUPED, "", NoteOrder.Latest).rows.single().id == id)
         check(sql.value("SELECT uid FROM notes WHERE id=$id") == uid)
-        check(sql.value("SELECT count(*) FROM changes WHERE removed=1") == "3")
+        check(sql.value("SELECT count(*) FROM changes WHERE removed=1") == "4")
         check(sql.value("SELECT count(*) FROM changes WHERE kind='note'") == "4")
+        check(db.create("新笔记", null) > removed)
         checkMultipleFiles(db)
     }
 }

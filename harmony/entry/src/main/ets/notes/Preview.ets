@@ -114,9 +114,9 @@ export struct Preview {
     } else {
       List({ space: 14 }) {
         LazyForEach(this.lines, (line: Block) => {
-          ListItem() { this.line(line) }
+          ListItem() { this.line(line) }.padding({ left: 16, right: 16 })
         }, (line: Block) => this.version + ':' + line.offset)
-      }.width('100%').height('100%').padding(16)
+      }.width('100%').height('100%').scrollBar(BarState.Auto).contentStartOffset(16).contentEndOffset(16)
     }
   }
 }

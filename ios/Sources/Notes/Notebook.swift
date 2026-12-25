@@ -11,17 +11,16 @@ final class Notebook: ObservableObject {
     @Published private(set) var loading = true
     @Published private(set) var refreshing = false
     @Published private(set) var changing = false
-    @Published var copyNotice: UUID?
+    @Published var notice: String?
     @Published private(set) var selecting = false
     @Published private(set) var selected = Set<Int64>()
     @Published private(set) var opening = false
     @Published var query = "" { didSet { refresh(debounce: true) } }
     @Published private(set) var summary = GroupSummary()
     @Published private(set) var scope = ShelfScope.all
-    @Published var byTitle = UserDefaults.standard.bool(forKey: "byTitle") {
-        didSet { UserDefaults.standard.set(byTitle, forKey: "byTitle"); refresh() }
+    @Published var order = NoteOrder(rawValue: UserDefaults.standard.string(forKey: "order") ?? "") ?? .latest {
+        didSet { UserDefaults.standard.set(order.rawValue, forKey: "order"); refresh() }
     }
-    var trash: Bool { scope == .trash }
     private var filter: Task<Void, Never>?
     private(set) var drafts: [Int64: Draft] = [:]
 
@@ -47,7 +46,7 @@ final class Notebook: ObservableObject {
                 guard !Task.isCancelled else { return }
                 summary = counts
                 let key = query.trimmingCharacters(in: .whitespacesAndNewlines)
-                let result = try await db.list(scope: scope, query: key, byTitle: byTitle)
+                let result = try await db.list(scope: scope, query: key, order: order)
                 guard !Task.isCancelled else { return }
                 rows = result
             } catch {
@@ -60,7 +59,7 @@ final class Notebook: ObservableObject {
         }
     }
 
-    func open(_ id: Int64? = nil, initial: String = "", file: URL? = nil) {
+    func open(_ id: Int64? = nil, initial: String = "") {
         guard !opening, !changing, !selecting else { return }
         opening = true
         let groupID = scope.groupID
@@ -74,20 +73,55 @@ final class Notebook: ObservableObject {
                         drafts[id] = Draft(id: id, raw: try await db.read(id))
                     }
                 } else {
-                    var raw = initial
-                    if let file {
-                        raw = try await Task.detached { try LocalFiles.text(at: file, maxBytes: 2 * 1024 * 1024) }.value
-                    }
+                    let raw = initial
                     guard NoteFiles.shared.valid(raw: raw) else { throw CocoaError(.fileReadCorruptFile) }
                     key = try await db.insert(title: NoteFiles.shared.title(body: raw), body: raw, groupID: groupID)
                     drafts[key] = Draft(id: key, raw: raw)
-                    if trash { select(.all) }
                     query = ""
                 }
                 path = [.document(key)]
             } catch {
-                self.error = file == nil ? "无法打开笔记。" : "请使用不超过 2 MiB 的 UTF-8 文本。"
+                self.error = "无法打开笔记。"
             }
+        }
+    }
+
+    func importFiles(_ urls: [URL]) {
+        guard !urls.isEmpty, !opening, !changing, !selecting else { return }
+        opening = true
+        let groupID = scope.groupID
+        Task {
+            defer { opening = false }
+            var added = 0
+            var skipped = 0
+            var seen = Set<URL>()
+            for url in urls where seen.insert(url).inserted {
+                let read = Task.detached { try LocalFiles.text(at: url, maxBytes: 2 * 1024 * 1024) }
+                guard let raw = try? await read.value, NoteFiles.shared.valid(raw: raw) else {
+                    skipped += 1
+                    continue
+                }
+                do {
+                    let id = try await db.insert(title: NoteFiles.shared.title(body: raw), body: raw, groupID: groupID)
+                    added += 1
+                    if urls.count == 1 {
+                        drafts[id] = Draft(id: id, raw: raw)
+                        query = ""
+                        path = [.document(id)]
+                        return
+                    }
+                } catch {
+                    self.error = "已导入 \(added) 篇。写入失败，已停止导入，请检查存储空间。"
+                    if added > 0 { query = "" }
+                    return
+                }
+            }
+            if urls.count == 1 && added == 0 {
+                error = "请使用不超过 2 MiB 的 UTF-8 文本。"
+                return
+            }
+            if added > 0 { query = "" }
+            notice = "已导入 \(added) 篇笔记" + (skipped > 0 ? "，跳过 \(skipped) 个不可用文件" : "")
         }
     }
 
@@ -139,7 +173,7 @@ final class Notebook: ObservableObject {
             defer { changing = false }
             do {
                 try await db.change(Array(ids), action)
-                if case .duplicate = action { copyNotice = UUID() }
+                if case .duplicate = action { notice = "已创建副本" }
                 refresh()
             } catch { self.error = "操作未完成，所选笔记均未更改。" }
         }

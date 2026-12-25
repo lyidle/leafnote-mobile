@@ -38,7 +38,7 @@ android {
         testInstrumentationRunner = "org.leafnote.mobile.data.LibraryChecks"
         minSdk = 26
         targetSdk = 36
-        versionCode = 105
+        versionCode = 106
         versionName = "0.1.0"
     }
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/appAssets"))
